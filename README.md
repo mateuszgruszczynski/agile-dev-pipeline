@@ -67,12 +67,12 @@ Before any phase runs, you choose a handful of things that control how the pipel
 |---|---|---|
 | **autonomy** | `user-driven` / `semi-automatic` (default) / `ai-driven` | How often the pipeline pauses for your approval. `user-driven` = every checkpoint. `semi-automatic` = conditional checkpoints auto-skip when work is straightforward. `ai-driven` = only Vision pauses; everything else runs through. |
 | **detail** | `full` (default) / `sparse` / `minimal` | How verbose the produced artifacts are. `full` = current behaviour with rationale and edge cases. `sparse` = facts only, no narrative. `minimal` = one-line outputs, just enough to drive the next phase. |
-| **test_coverage** | `thorough` (default) / `minimal` / `none` | How much testing the pipeline produces. `thorough` = full pyramid. `minimal` = one happy-path scenario per AC. `none` = skips Test Plan + Verification entirely; manual smoke is the only gate. For prototypes. |
+| **test_coverage** | `risk-based` (default) / `thorough` / `minimal` / `none` | How much testing the pipeline produces. `risk-based` = one BDD scenario per AC, plus tests only where code reading can't prove correctness (integrations, persistence, concurrency, config), where a mistake is costly (money, auth, data loss), where the agent flagged low confidence, and for every bug fixed — each scenario carries a "why tested" tag; no TDD ritual. `thorough` = edge / failure / regression for every AC, full pyramid; for safety-critical work. `minimal` = one happy-path scenario per AC. `none` = skips Test Plan + Verification entirely; manual smoke is the only gate. For prototypes. |
 | **packaging** | `each` (default) / `milestone` / `final` | When a runnable artifact (binary / jar / docker image / etc.) gets produced. `each` = every iteration writes one to `dist/<NNN>-<slug>/`. `milestone` = only at `/agile-dev:release` boundaries. `final` = only on explicit user request. Architecture decides *what* the artifact is and which platforms it targets; Environment generates the build recipe; Integration runs it and smoke-tests the result. |
 | **iteration_size** | `xs` / `s` / `m` / `l` / `xl` (default) / `xxl` | How much work goes into one iteration. T-shirt sizes have point values (XS=1, S=1.7, M=3, L=5.2, XL=9, XXL=15.6, scaling as √3). The iteration bundler picks a set of TODO epics from the backlog summing closest to this budget, respecting priority order and dependencies. Default `xl` = 9 points ≈ one XL epic, two L epics, three M epics, or any equivalent combination. Larger = fewer checkpoints per real-world unit of work. |
 | **requirement_rigor** | `auto` (default) / `always` / `never` | Whether Vision's deep-requirements playback (worked examples, explicit non-goals, confirmed assumptions register) runs automatically, always, or never. `auto` turns it on when research findings exist, the app depends on external data/APIs, or the idea stays abstract — a judgment call made mid-conversation. `always` forces it on regardless of how concrete the idea sounds. `never` skips it even when the auto-trigger would fire; it does not affect the separate MUST-VERIFY research gate, which still blocks on unresolved access/cost items regardless. |
 
-The defaults match the pipeline's original behaviour, so existing projects don't change. You're asked once during `/agile-dev:start` / `/agile-dev:improve` / `/agile-dev:change`. Combining `ai-driven` with `none` triggers an extra confirmation since it removes both human and automated gates — only appropriate for throwaway code.
+Existing projects keep whatever their `policy.md` says — the `risk-based` default only applies to new projects (or a missing `policy.md`); set `test_coverage: thorough` to keep the old uniform coverage. You're asked once during `/agile-dev:start` / `/agile-dev:improve` / `/agile-dev:change`. Combining `ai-driven` with `none` triggers an extra confirmation since it removes both human and automated gates — only appropriate for throwaway code.
 
 ### The two halves: Foundation and Iteration
 
@@ -452,6 +452,8 @@ agile-dev-pipeline/
     development.md
     verification.md
     integration.md
+    subagents.md                  ← model tier per subagent role (opus / sonnet / haiku)
+    debugging.md                  ← reproduce-red → hypothesise → root-cause loop, loaded by any phase that hits a non-obvious failure
     retrospective.md              ← retired; explains what replaced it + still defines pipeline-feedback.md capture
     definitions.md                ← Definition of Ready / Testability / Done / Scope Fidelity
   hooks/
@@ -460,6 +462,11 @@ agile-dev-pipeline/
     write-guard.sh                ← blocks credential writes, auto-approves in-project writes
     register.js                   ← mod: reinforces the Bash allow-list under auto mode's classifier (Claude Code v2.1.287+)
     guards.json                   ← policy lists all three of the above read
+  scripts/                        ← stdlib-only Python for mechanical steps (no tokens spent)
+    bundle_select.py              ← iteration bundler
+    backlog_integrity_check.py    ← broken epic-ID references + dependency cycles
+    checkpoint_footer.py          ← progress footer line
+    log_tokens.py                 ← token-usage log rows
 ```
 
 The commands reference phase definitions via `${CLAUDE_PLUGIN_ROOT}/pipeline/<phase>.md`. The hooks are wired through `hooks/hooks.json` (auto-discovered when the plugin is enabled); the same file's `modules` key loads `register.js`.

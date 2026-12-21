@@ -61,7 +61,9 @@ For a small, clearly-specified, self-contained app (deep-requirements mode off),
 
 **Use subagents:** the Q&A and the interpretation playback are interactive and stay with you. Only after the user has confirmed the concrete interpretation may you delegate Vision Statement drafting (and the user-journey narratives) to a subagent — and pass it the confirmed worked examples and non-goals, not just the abstract idea. Review the result against those examples before the checkpoint.
 
-**Definition of Scope Fidelity (see [definitions.md](definitions.md)):** after the drafting subagent returns the Vision Statement, delegate to a **second, independent subagent** — the spec critic — with the draft plus the confirmed worked examples and non-goals (not the drafter's own opinion of its work). Its only job: find gaps, ambiguity, inconsistency, and interpretation-space, and produce the "Added beyond what was stated" list itself. Present that list separately and first at the checkpoint, before the Vision Statement itself.
+**Definition of Scope Fidelity (see [definitions.md](definitions.md)):** after the drafting subagent returns the Vision Statement, delegate to a **second, independent subagent** — the spec critic — with the draft plus the confirmed worked examples and non-goals (not the drafter's own opinion of its work). Its only job: find gaps, ambiguity, inconsistency, and interpretation-space, and produce the "Added beyond what was stated" list itself, plus the DoSF coverage scan and ranked open questions. Ask every open question before the checkpoint (no limit). Present the added-scope list separately and first at the checkpoint, before the Vision Statement itself.
+
+**Seed the glossary.** Write `.project-artifacts/glossary.md` from the confirmed conversation: one row per domain term the user used with a specific meaning — `| Term | Meaning | Avoid / not to be confused with |`. Only terms that carry project-specific meaning, not general vocabulary. Later phases extend it; it is the vocabulary specs, tests, and code names use.
 
 **Output:**
 - Product Vision Statement (2–4 sentences)
@@ -70,6 +72,7 @@ For a small, clearly-specified, self-contained app (deep-requirements mode off),
 - App type and platform(s)
 - Hard constraints and out-of-scope items
 - Rough success criteria
+- Glossary seeded in `.project-artifacts/glossary.md` (separate file, not part of `f1-vision.md`)
 - Key user journeys (1–3 step-by-step narratives of primary use cases, written from the user's perspective)
 - MVP definition: the minimum feature set for a first usable, demonstrable version
 - **(deep-requirements mode)** Concrete interpretation: the confirmed worked examples (input → expected output) and the explicit non-goals. These become the reference subagents and later phases check their work against.

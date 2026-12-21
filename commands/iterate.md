@@ -95,7 +95,7 @@ The script's JSON result gives you everything step 5 below needs: `bundle` (id/n
   - `semi-automatic` → phase-specific rules apply as written. Mandatory checkpoints pause; conditional ones auto-skip / auto-continue per their phase rule.
   - `ai-driven` → all checkpoints auto-continue. User can interrupt only by closing the session.
 - **test_coverage override** — applied to the phase sequence:
-  - `thorough` / `minimal` → run all phases. Test Plan (inside Planning) and Verification scope adjusts internally.
+  - `risk-based` / `thorough` / `minimal` → run all phases. Test Plan (inside Planning) and Verification scope adjusts internally.
   - `none` → **skip Test Plan and Verification entirely**. The phase sequence becomes Refinement → Decomposition → Development → Integration. When advancing past Decomposition, set `current_phase: Development`. Do not write the Test Scenarios section of `i2-plan.md` or the Verification section of `i3-outcome.md`.
 - **detail override** — passed through to each phase (each phase file has a Policy effects section explaining its variants).
 - **packaging override** — applied at Integration's step 7:
@@ -103,7 +103,7 @@ The script's JSON result gives you everything step 5 below needs: `bundle` (id/n
   - `milestone` → Integration skips packaging by default; the `/agile-dev:release` command produces the artifact at the release boundary.
   - `final` → Integration skips packaging in normal iterations.
 
-If `policy.md` is missing, default to `semi-automatic / full / thorough`. Print a one-line note: `No policy.md found; defaulting to semi-automatic / full / thorough.`
+If `policy.md` is missing, default to `semi-automatic / full / risk-based`. Print a one-line note: `No policy.md found; defaulting to semi-automatic / full / risk-based.`
 
 Read the phase file for `current_phase`. Load artifacts listed in the phase's `Load:` line — but **skip Read calls for files already in this session's context**. The `Load:` list is a requirement, not a sequence of Read calls.
 
@@ -112,6 +112,8 @@ Read the phase file for `current_phase`. Load artifacts listed in the phase's `L
 **If a backlog change is needed mid-iteration** (any phase realizes an epic should be added, reprioritised, or dropped): do not tell the user to run `/agile-dev:revise backlog` — that command explicitly refuses outside `current_phase: Idle` and will just reject them. Instead: for a simple addition or reprioritisation, edit `f3-backlog.md` directly, right now — no command needed, the backlog is always editable. For something that's a genuine revision of the Backlog phase's own reasoning (not just adding an epic), note it as a forward item ("worth running `/agile-dev:revise backlog` once this iteration reaches Idle") rather than an instruction to act on immediately. Generalises: any time a phase needs to mention a future action, phrase it as a forward note, not a present-tense imperative — only the phase actually ready for that action tells the user to do it now.
 
 **After each phase finishes** (checkpoint APPROVE, auto-continue, or no-checkpoint completion): advance `current_phase` in `state.md` and run the next phase in the same session. Apply the test_coverage override above when deciding which next phase to run. Do not ask the user to re-invoke `/agile-dev:iterate`. The loop pauses only at: a ⛳ CHECKPOINT awaiting APPROVE (per the autonomy override), or the user closing the session.
+
+**Subagent models.** Set each `Agent` call's `model` by role per `${CLAUDE_PLUGIN_ROOT}/pipeline/subagents.md` (read it once per session) — e.g. `opus` for the spec critic and independent code review, `sonnet` for drafting, implementation and test authoring, `haiku` for test-output triage.
 
 **Token usage log.** Every `Agent` tool call's result carries a usage block (`subagent_tokens`, `tool_uses`, `duration_ms`). Keep a running tally of `subagent_tokens` and the call count for the phase currently in progress — that part still needs you, nothing else has the numbers. The moment that phase finishes (same trigger as the paragraph above), hand the totals to the script instead of formatting the row yourself: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/log_tokens.py --file .project-artifacts/token-usage.md --phase "<phase name>" --context "Iteration <N> (<epic>)" --tokens <total> --calls <count>` — it creates the header on first use and computes the cumulative total. This is a diagnostic log for the user, not something to mention unless asked — don't narrate it in chat. Note the scope: this tracks delegated subagent work only, not tokens spent by the orchestrator's own direct generation — state that limitation if the user asks about total session cost.
 
@@ -144,7 +146,7 @@ This is separate from `pipeline-feedback.md` (user-authored — the user appends
 
 **Do:**
 1. Read the **Design Decisions** already locked in `i1-spec.md` — do not re-ask them. Generate the task list per decomposition.md. Delegate drafting to a subagent unless trivial. If decomposition surfaces a genuinely new decision, record a reasonable default (semi-automatic/ai-driven) rather than pausing — see decomposition.md Step 1.
-2. Immediately run the Test Plan phase (load `${CLAUDE_PLUGIN_ROOT}/pipeline/test-plan.md`). Write BDD scenarios from ACs. Delegate scenario drafting to a subagent. Assign **level** (Unit / Component / Contract / System-integration / E2E) and **type** (UI / API / Protocol / CLI / File-batch) yourself. For existing codebases: also write regression scenarios.
+2. Immediately run the Test Plan phase (load `${CLAUDE_PLUGIN_ROOT}/pipeline/test-plan.md`). Write BDD scenarios from ACs using risk-based selection: one `anchor` per AC plus only the scenarios a risk tag (`unreadable` / `high-cost` / `low-confidence` / `bugfix`) justifies. Delegate scenario drafting to a subagent. Assign **level** (Unit / Component / Contract / System-integration / E2E) and **type** (UI / API / Protocol / CLI / File-batch) yourself, and check every Why-tested tag. For existing codebases: also write regression scenarios for risky touched behaviour.
    - Skip Test Plan (step 2) when `test_coverage = none`.
 
 **Save:** `.project-artifacts/iterations/<NNN>-<slug>/i2-plan.md`
@@ -163,7 +165,7 @@ This is separate from `pipeline-feedback.md` (user-authored — the user appends
 
 **Do:**
 1. Baseline (existing codebases): run the in-process suite. Pre-existing failures become separate FIX epics.
-2. Implement DEV tasks TDD-style. In-process tests only here (Unit / Component / in-process Contract). Out-of-process levels belong to Verification.
+2. Implement DEV tasks per development.md's implementation principles (reuse first, smallest complete change, surgical diffs). Write the in-process tests `i2-plan.md` assigns (risk-based, each with its Why-tested tag) alongside the code; bug fixes red-first via `${CLAUDE_PLUGIN_ROOT}/pipeline/debugging.md`. In-process tests only here (Unit / Component / in-process Contract). Out-of-process levels belong to Verification.
 3. Update the Tasks section of `i2-plan.md` in place: `[x]` done / `[~]` deferred / `[ ]` pending.
 4. Wire up external interfaces so Verification can drive them out-of-process.
 5. Commit small and often — do not bundle the iteration into a single commit.
@@ -216,7 +218,7 @@ This is separate from `pipeline-feedback.md` (user-authored — the user appends
 
 **Release boundary:** if APPROVE *and* this iteration is a release boundary (MVP done, milestone), stop and say `Integration approved. Release boundary — run /agile-dev:release before continuing.`
 
-**If Integration surfaced a real foundation-impact finding** (a SPIKE epic's findings document named a needed Vision/Architecture/Backlog change — see [integration.md](integration.md) step 9): handle this before the ordinary iteration-boundary question below, regardless of `autonomy` — a foundation change is a hard handoff, not a routine approval, the same way a generated dev container or a real-credential request already pause regardless of autonomy elsewhere in this pipeline. Offer:
+**If Integration surfaced a real foundation-impact finding** (a SPIKE epic's findings document named a needed Vision/Architecture/Backlog change — see [integration.md](../pipeline/integration.md) step 9): handle this before the ordinary iteration-boundary question below, regardless of `autonomy` — a foundation change is a hard handoff, not a routine approval, the same way a generated dev container or a real-credential request already pause regardless of autonomy elsewhere in this pipeline. Offer:
 > `Iteration <N>'s spike flagged a foundation change: <phase>. Run /agile-dev:revise <phase> now with the delta pre-filled from the findings? (yes / handle it manually later)`
 - **yes** → load and follow `commands/revise.md` for that phase, passing the findings document as the delta source (same as `/agile-dev:revise <phase> --from <findings path>` — see `revise.md`'s delta-source option) so the user only confirms rather than re-describing the change. One checkpoint per phase needing revision. Then continue to the ordinary iteration-boundary question below.
 - **handle it manually later** → note it was flagged and deferred, continue to the ordinary iteration-boundary question below. Nothing is lost — the findings document still has it.

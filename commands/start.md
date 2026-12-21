@@ -38,7 +38,8 @@ Configure the policy knobs for this project — autonomy (how often we pause for
    > - `minimal` — one-line phase outputs; just enough to drive the next phase.
    >
    > **Test coverage** — how much testing does the pipeline produce?
-   > - `thorough` (recommended default) — BDD scenarios per AC, regression for touched code, full pyramid.
+   > - `risk-based` (recommended default) — one BDD scenario per AC, plus tests only where reading the code can't prove correctness (integrations, persistence, concurrency, config), where a mistake is costly (money, auth, data loss), where the agent flagged low confidence, and for every bug fixed. No TDD ritual, no tests that just restate the code.
+   > - `thorough` — BDD scenarios per AC plus edge / failure / regression cases for every AC, full pyramid. For safety-critical or regulated work.
    > - `minimal` — one happy-path scenario per AC; skip edge cases unless an AC names one.
    > - `none` — skip Test Plan + Verification entirely. Manual smoke only. Prototypes / spikes only.
    >
@@ -56,7 +57,7 @@ Configure the policy knobs for this project — autonomy (how often we pause for
    > - `always` — force the playback on for every project, even ones that look simple. Use when you want the rigor regardless of how concrete the idea sounds, instead of relying on the auto-trigger's read of the conversation.
    > - `never` — skip it even when the auto-trigger would fire. Does **not** affect the separate MUST-VERIFY research gate (`commands/research.md`), which still blocks on unresolved access/cost items regardless of this setting.
    >
-   > Reply with six values (e.g. `semi-automatic full thorough each xl auto`) or press Enter for the recommended defaults.
+   > Reply with six values (e.g. `semi-automatic full risk-based each xl auto`) or press Enter for the recommended defaults.
 
 3. Parse the response. Validate each value against its allowed set. If invalid, repeat the prompt with the error.
 
@@ -176,6 +177,8 @@ For each phase:
 12. Move to the next phase.
 
 For **complex generation tasks** (writing a full architecture doc, a long backlog with detailed epic blocks) — use a subagent via the Agent tool to do the heavy lifting, then review and present the result yourself.
+
+**Subagent models.** Set each `Agent` call's `model` by role per `${CLAUDE_PLUGIN_ROOT}/pipeline/subagents.md` (read it once per session) — e.g. `opus` for the spec critic, `sonnet` for drafting, `haiku` for mechanical inventory.
 
 ---
 

@@ -3,6 +3,7 @@
   "owner": {
     "name": "Mateusz Gruszczynski"
   },
+  "description": "Marketplace for the agile-dev Claude Code plugin — a spec-first agile pipeline with checkpoints.",
   "plugins": [
     {
       "name": "agile-dev",

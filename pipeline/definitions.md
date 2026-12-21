@@ -81,7 +81,8 @@ If DoT fails, the cheapest fix is almost always rewriting the AC, not adding mor
 
 | Policy | DoD adaptation |
 |---|---|
-| `test_coverage = thorough` (default) | All conditions above apply unchanged. |
+| `test_coverage = risk-based` (default) | All conditions above apply. "Regression coverage for behaviour this epic touched" means: an `anchor` scenario per AC, risk-tagged scenarios for touched risky behaviour, and a `bugfix` test for every defect fixed — not uniform coverage of every touched line (see [test-plan.md](test-plan.md)). |
+| `test_coverage = thorough` | All conditions above apply unchanged, with edge / failure / regression scenarios for every AC. |
 | `test_coverage = minimal` | Out-of-process scenarios are limited to happy paths; "no regressions" still applies but is measured against the reduced scenario set. AC trace still required (one happy-path scenario per AC is enough). |
 | `test_coverage = none` | Drop "Full in-process suite passes", "Full out-of-process suite passes", and "Every AC traces to ≥1 passing scenario" from the DoD. Replace with: "Production build succeeds. Application starts and connects. Manual smoke test passes. Each AC marked pass/fail in the manual-smoke walkthrough with a one-line note in the Integration section of `i3-outcome.md`." The Verification section of `i3-outcome.md` is not produced and is not part of DoD. |
 | `detail` and `autonomy` axes | Do not change DoD conditions; they only change verbosity / approval behaviour, not what counts as "done". |
@@ -99,6 +100,22 @@ If DoD fails, fix it before approving Integration. Do not defer DoD failures to 
 
 **Conditions:**
 - The "Added beyond what was stated" list — every capability, feature, or behaviour in the draft that the user did not explicitly request, named individually, with a one-line reason it seemed reasonable to add — is produced by **an independent spec-critic subagent, not by the drafting subagent self-reporting on its own work.** A drafter checking its own output for what it silently added is the same weak check as an orchestrator trusting that self-report; neither is independent. The critic subagent receives the draft plus the actual requirements context (the conversation's confirmed worked examples, non-goals, ACs, design decisions — whatever the phase has) and is instructed to find gaps, ambiguity, inconsistency, and interpretation-space as well as unstated scope — adversarial review is its only job. If it finds nothing added, the list says so explicitly ("None — every item traces to something the user said") — never just omitted.
+- **Coverage scan.** Alongside the added-scope list, the critic rates each category below as **Clear** / **Partial** / **Missing** for the draft in hand (skip categories that genuinely don't apply to the phase, saying so):
+
+  | Category | What "Clear" means |
+  |---|---|
+  | Functional scope & behaviour | Every capability has a stated trigger, input, and observable result |
+  | Domain & data | Entities, identity / dedup rules, lifecycle and state transitions, volume |
+  | Interaction & UX flow | Steps, error / empty / loading states, what the user sees on failure |
+  | Non-functional | Performance, reliability, security / privacy, accessibility, observability — with numbers where it matters, not "fast" or "robust" |
+  | Integrations & external dependencies | Each dependency's failure mode, versioning, limits, mockability |
+  | Edge cases & failure handling | Boundaries, concurrency, partial failure, retries |
+  | Constraints & trade-offs | Tech, budget, compliance, deadlines, explicit rejected alternatives |
+  | Terminology | Every domain term used consistently and matching the project glossary (`.project-artifacts/glossary.md`) |
+  | Completion signals | Every AC / success criterion is testable (DoT) |
+  | Placeholders | No `TBD`, `TODO`, "etc.", or vague quantifiers left in requirements |
+
+  Every **Partial** or **Missing** becomes an **open question**, written in plain language and ranked by **impact × uncertainty** (high / medium / low each). **There is no cap on the number of questions** — the pipeline is spec-first and every real gap is resolved with the user, never silently defaulted. The orchestrator asks them before the checkpoint, highest-ranked first: high- and medium-impact questions one at a time (the usual one-question-per-message rule); low-impact ones may be grouped into a single message as **Intended approach** defaults the user confirms or overrides — each still listed individually. When answers change the draft materially, re-run the critic on the changed parts until it reports no remaining high-impact gap.
 - The orchestrator still reviews the critic's list against the actual conversation before presenting anything — a second check on top of the critic's independence, not a replacement for it.
 - At the checkpoint, the list is presented **separately and first**, before the main artifact — short, bolded, one line per item. It is never folded into the body of the spec/vision/architecture doc, where it's easy to miss in a long document.
 - Each item needs an explicit confirm or strike from the user — not a blanket APPROVE of the whole checkpoint. An item the user strikes is removed from the artifact before it's saved. An item they confirm becomes a stated requirement going forward; it does not need to be re-flagged on a later pass.

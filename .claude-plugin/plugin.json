@@ -1,10 +1,10 @@
 {
   "name": "agile-dev",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Agile development pipeline for Claude Code. Drives V-model phases for greenfield projects, existing codebase improvements, and single bounded changes — with a checkpoint at every plan, spec, and review.",
   "author": {
     "name": "Mateusz Gruszczynski"
   },
   "homepage": "https://github.com/mateuszgruszczynski/agile-dev-pipeline",
-  "keywords": ["agile", "pipeline", "v-model", "tdd", "scrum"]
+  "keywords": ["agile", "pipeline", "v-model", "bdd", "risk-based-testing", "scrum"]
 }

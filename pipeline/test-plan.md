@@ -11,6 +11,7 @@
 - **Level** — assigned using the decision rule below: Unit / Component / Contract / System-integration / E2E
 - **Type** — UI / API (HTTP/gRPC/GraphQL) / Protocol (TCP/UDP/sockets/pub-sub/MQTT/Kafka/WebSocket) / CLI / File-batch / etc. A scenario may carry more than one type (e.g. *API + Pub-Sub* for a request that triggers a downstream message)
 - **Owned by** — derived from level: in-process levels (Unit, Component) → Development; out-of-process levels (System-integration, E2E) → Verification; Contract → either, depending on form (see below)
+- **Why tested** — one tag from *Risk-based selection* below (`anchor` / `unreadable` / `high-cost` / `low-confidence` / `bugfix`). A scenario with no honest tag is not written.
 - **BDD scenario:**
   ```
   Given [the context or preconditions — system state, user role, data setup]
@@ -79,21 +80,33 @@ Assign **both** axes per scenario. The level decides which phase owns the test; 
 
 **Anti-duplication rule:** If a scenario is assigned to Unit, do not also write a Component or System-integration test for the same behaviour. Higher-level tests verify integration paths and user flows — not logic already covered below. When in doubt, ask: "what would break here that a lower-level test would not catch?"
 
+**Risk-based selection.** Tests exist to catch what reading the code can't, and to remember intended behaviour for the next session or agent that edits it — not to restate logic an agent can verify by reading. Every scenario carries exactly one **Why tested** tag:
+
+| Tag | Write a scenario when… |
+|---|---|
+| `anchor` | **One per AC, always** — the AC's observable behaviour, at the level the decision rule below picks. Plus one smoke scenario per user-journey step the epic touches, and table-driven or property-based cases for branch-heavy pure logic (parsers, calculators, state machines, format conversions). |
+| `unreadable` | Correctness depends on behaviour code reading can't confirm: integration boundaries and external contracts, persistence and migrations, concurrency / timing / time zones / clocks, config and environment differences, serialization / encoding / numeric precision, performance budgets, real library or platform behaviour. |
+| `high-cost` | Getting it wrong is expensive or irreversible: money, auth and permissions, data loss or corruption, privacy / security boundaries, destructive or irreversible operations. Edge and failure paths are written here, not everywhere. |
+| `low-confidence` | Decomposition flagged a task `confidence: low` (see [decomposition.md](decomposition.md)), the spec-critic or a blind-read review found ambiguity, or the implementer becomes unsure mid-Development. Confidence is a trigger, never an exemption: high confidence does not remove an `unreadable` or `high-cost` scenario. |
+| `bugfix` | Every defect fixed in this iteration (pre-existing failure, Verification failure, user-reported bug) — written red-first, see [debugging.md](debugging.md). |
+
+**Do not write:** tests that restate the implementation (getters/setters, field mapping, framework wiring, constants, delegation glue); tests of what the compiler or type system already guarantees; layout-only UI checks (Integration's manual smoke covers them); a second test for behaviour already covered at a lower level (anti-duplication rule above).
+
 **Coverage requirement:** Each AC needs at least one scenario at its lowest meaningful level — but every AC with an out-of-process observable (anything visible at the application's real interface) **must also have a System-integration or E2E scenario** owned by Verification. In-process coverage alone is not sufficient when the AC describes behaviour the user or another system observes through the wire.
 
 **Guidelines:**
-- Write at least one scenario per AC; write additional scenarios for edge cases and failure paths
+- Write at least one scenario per AC (its `anchor`); write additional edge-case and failure-path scenarios only where a risk tag justifies them (under `test_coverage = thorough`, write them for every AC)
 - Scenarios should be readable by someone who did not write the spec
 - If a scenario cannot be written clearly, the AC is probably too vague — go back and tighten Refinement
 - After assigning levels, verify the set covers all ACs without obvious gaps or redundancy
-- *When working on an existing codebase:* also write regression scenarios for existing behaviour that this epic touches. If existing behaviour has no tests, write them now before changing anything.
+- *When working on an existing codebase:* also write regression scenarios for existing behaviour that this epic touches and that carries a risk tag (`unreadable` / `high-cost`), or that sits on a journey step the epic changes. If such behaviour has no tests, write them now before changing anything.
 - *For DATA, format, or specification-style epics* (the epic's output is defined by a document or schema, not just behaviour): document-structure tests alone tend to miss real ambiguity. Prefer a small reference implementation written strictly from the document's own rules, plus machine-checkable worked examples (`example:` lines checked against fixtures), compared against hand-computed expectations. This has caught real ambiguities that reading the document didn't surface.
 - *For SPIKE epics* (see [backlog.md](backlog.md)): the usual levels don't apply — there's no code to put a Unit or Component test around. Instead, write one scenario per AC that checks the evidence record itself: did the probe produce output, is the result tagged with one of the allowed outcomes (`works` / `works with limits` / `does not work` / `unverified` / `unresolved`), and does re-running the recorded reproduction steps actually reproduce it. Owned by whichever phase ran the spike — usually Development, since there's no separate out-of-process layer to speak of. Skip entirely when the evidence requires the user's own login or account — record that as manual evidence instead (see [verification.md](verification.md)).
 
 **Subagent — default for BDD scenario drafting.** Skip only for very small epics (<3 ACs). Level/type tagging stays with the orchestrator — the pyramid rule needs judgment.
 
-- **Pass:** approved spec (`i1-spec.md`) with ACs, writing guidelines from this file, BDD format spec. Tell it to produce ≥1 scenario per AC plus regression scenarios for behaviour this epic touches.
-- **Expect:** draft scenarios in BDD format, no level/type tags. Orchestrator assigns level (decision rule) and type (matching architecture interfaces), writes `i2-plan.md`.
+- **Pass:** approved spec (`i1-spec.md`) with ACs, the Tasks section with its `confidence: low` flags, writing guidelines and the Risk-based selection table from this file, BDD format spec. Tell it to produce one `anchor` scenario per AC plus only the risk-tagged scenarios the table justifies, each with its proposed **Why tested** tag and a one-line reason.
+- **Expect:** draft scenarios in BDD format with proposed Why-tested tags, no level/type tags. Orchestrator checks each tag (drops scenarios whose reason doesn't hold, adds missing ones for risky areas the draft skipped), assigns level (decision rule) and type (matching architecture interfaces), writes `i2-plan.md`.
 
 **Output:**
 - Append a **Test Scenarios** section to `i2-plan.md`:
@@ -101,20 +114,21 @@ Assign **both** axes per scenario. The level decides which phase owns the test; 
   ```markdown
   ## Test Scenarios
 
-  [BDD scenarios, one per AC minimum, with level/type/owner tags]
+  [BDD scenarios, one anchor per AC minimum, with level/type/owner/why-tested tags]
   ```
 
 **Policy effects:**
 
 `test_coverage` axis:
-- `thorough` (default) — full behaviour above: ≥1 scenario per AC plus edge / failure / regression scenarios.
-- `minimal` — one happy-path scenario per AC; skip edge-case and failure-path scenarios unless an AC explicitly names one. No regression scenarios unless the touched code has no existing tests at all.
+- `risk-based` (default) — full behaviour above: one `anchor` per AC plus only the scenarios a risk tag justifies.
+- `thorough` — ≥1 scenario per AC plus edge / failure / regression scenarios for every AC, risky or not. Tags are still recorded. For safety-critical or regulated work where uniform coverage is itself a requirement.
+- `minimal` — one happy-path `anchor` scenario per AC; skip edge-case and failure-path scenarios unless an AC explicitly names one. No regression scenarios unless the touched code has no existing tests at all. `bugfix` scenarios are still written.
 - `none` — this phase is **skipped entirely** by the orchestrator; `i2-plan.md` is not produced. Iteration goes Decomposition → Development (no Test Plan, no Verification). DoD adapts accordingly (see definitions.md).
 
-`detail` axis (applies when `test_coverage` is `thorough` or `minimal`):
-- `full` — full BDD scenarios with Given / When / Then / And + Notes per scenario.
-- `sparse` — Given / When / Then only, no Notes block.
-- `minimal` — scenario ID + one-line scenario name + level/type tag + AC reference. No Given/When/Then. The orchestrator can fill the BDD later if needed.
+`detail` axis (applies whenever the Test Plan runs):
+- `full` — full BDD scenarios with Given / When / Then / And + Notes per scenario, Why-tested tag with its one-line reason.
+- `sparse` — Given / When / Then only, no Notes block; Why-tested tag without the reason.
+- `minimal` — scenario ID + one-line scenario name + level/type tag + Why-tested tag + AC reference. No Given/When/Then. The orchestrator can fill the BDD later if needed.
 
 **Bundle handling**: the Test Scenarios section of `i2-plan.md` covers all bundled epics. Each scenario's `Covers AC` field references the epic-prefixed AC (e.g. `Covers AC: EP-3.AC-1`). Scenarios can be grouped per epic or interleaved — but tags must be unambiguous so Verification knows which epic each test belongs to.
 

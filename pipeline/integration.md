@@ -56,6 +56,7 @@
    - If Architecture lists multiple target platforms but the stack cannot cross-compile cleanly: produce the native-architecture artifact and add a `BUILDING-OTHER-PLATFORMS.md` note in `dist/<NNN>-<slug>/` explaining how to build the others.
    - **Smoke-test the packaged artifact** (target depth depends on `test_coverage` policy):
      - `test_coverage = thorough` → re-run the full Verification suite (`i3-outcome.md` scenarios) against the running packaged artifact. Slow but the strongest gate.
+     - `test_coverage = risk-based` → re-run the Verification scenarios tagged `anchor` on journey steps plus every `high-cost` and `unreadable` scenario against the running packaged artifact — the ones packaging can actually break (config, wiring, environment).
      - `test_coverage = minimal` → pick one System-integration or E2E scenario from `i3-outcome.md`, re-run it against the running packaged artifact.
      - `test_coverage = none` → health check only: start the artifact (`docker run` / execute the binary / `java -jar`), confirm no crash within 10 seconds, send one minimal request if the app accepts one, kill it.
    - **Hybrid mode (native GUI app)**: the binary was built inside the container but must run on the host. After Integration places it in `dist/<NNN>-<slug>/` (visible to host via the workspace bind mount), instruct the user to launch it on the host as the smoke step — Claude cannot drive a GUI on the host. Record the user's smoke result in `i3-outcome.md`.
@@ -113,7 +114,7 @@ Append an **Integration** section to `i3-outcome.md`:
 ## Policy effects
 
 `test_coverage` axis:
-- `thorough` / `minimal` — full behaviour above. AC table cites the Verification scenario(s) that prove each AC.
+- `risk-based` / `thorough` / `minimal` — full behaviour above. AC table cites the Verification scenario(s) that prove each AC.
 - `none` — Verification phase was skipped, so the Verification section of `i3-outcome.md` is absent. The AC pass/fail table in the Integration section changes to a manual-smoke check: each AC is marked pass or fail based on the manual smoke walk-through, with a one-line note saying what the operator did to verify it. DoD's "every AC traces to a passing scenario" requirement drops; "manual smoke clean + build green" replaces it.
 
 `detail` axis (applies to the Integration section of `i3-outcome.md`):

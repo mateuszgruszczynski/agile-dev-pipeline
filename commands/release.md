@@ -65,7 +65,7 @@ Read the CHANGELOG.md entries that correspond to the iterations in scope (Step 2
 
 If a bucket is empty, omit it.
 
-For complex releases or many iterations, delegate the grouping/condensation to a subagent and review the result yourself.
+For complex releases or many iterations, delegate the grouping/condensation to a subagent (model per `${CLAUDE_PLUGIN_ROOT}/pipeline/subagents.md`) and review the result yourself.
 
 Write the release notes to `.project-artifacts/releases/v<version>.md`:
 

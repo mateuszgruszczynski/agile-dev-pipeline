@@ -37,7 +37,7 @@ Generate documentation as part of the iteration that produces the thing being do
 
 - **API docs** (e.g. OpenAPI spec, man page, CLI --help) — DEV task, done when the API is done
 - **README / getting started** — DEV or DOCS task; update on any public-facing change
-- **Architecture Decision Records (ADRs)** — written in Architecture for foundation decisions; one ADR per significant decision made during an iteration
+- **Architecture Decision Records (ADRs)** — written in Architecture for foundation decisions; during an iteration, one ADR per design decision that meets **all three**: (1) hard to reverse — changing it later means migrating data, breaking a contract, or rewriting more than the epic itself; (2) surprising without context — a future reader (or agent) would likely "fix" it back to the obvious choice; (3) a real trade-off — a genuine alternative was considered and rejected for a stated reason. Anything failing a criterion stays as a one-line entry in the spec's Design Decisions section — no ADR. Keep ADRs short: context, decision, rejected alternative(s), consequences.
 - **Changelog entry** — added to CHANGELOG.md as part of every merged feature or fix
 - **Runbook / ops guide** — SRE task, done alongside the observability work in Development
 - **Onboarding / user guide** — DOCS task; only for user-facing features, written when the feature is stable
@@ -47,9 +47,10 @@ Documentation tasks appear in the task list like any other task, with a role own
 **Guidelines:**
 - Order tasks to enable parallel work where possible
 - Flag tasks that block others clearly
-- Each DEV task should have corresponding in-process test coverage (DEV) plus, where the behaviour is observable out-of-process, a Verification-owned scenario (QA)
+- Each DEV task's tests follow the Test Plan's risk-based selection ([test-plan.md](test-plan.md)) — in-process tests where a scenario is tagged at an in-process level, plus a Verification-owned scenario (QA) where the behaviour is observable out-of-process. A task with only trivial glue gets no test of its own.
 - Infrastructure and security tasks should not be deferred to the end
 - For epics with a UI: always include at least one DESIGN task and at least one E2E scenario of type UI. For backend / protocol-only epics, the equivalent E2E task is API / Protocol / CLI / File-batch typed — pick the type that matches how the epic is actually used
+- **Confidence flag per DEV task.** Mark a task `confidence: low — <reason>` when its correct behaviour can't be predicted confidently from the spec and the code: unfamiliar library or API, an ambiguous corner the spec leaves open, a non-trivial algorithm, behaviour that depends on data you haven't seen. Unmarked means normal confidence. The Test Plan turns each flag into a `low-confidence` scenario ([test-plan.md](test-plan.md)). Flag honestly — an agent's confidence is not well calibrated, so the flag only adds tests; it never removes a scenario that a risk tag requires.
 - **Any epic that handles untrusted input (user-supplied data, external API responses, file uploads, anything crossing a trust boundary) gets a SECURITY task by default** — not only when someone thinks to add one. Run it after the CLI/API surface is wired, so there's something real to check (input validation, output encoding, secret handling).
 
 **Step 1 — Read the locked design decisions (no new approval gate)**
@@ -69,7 +70,7 @@ This keeps Refinement as the single engagement point: by the time Decomposition 
 **Subagent — default for task list drafting.** Skip only for very small epics (<5 tasks). Role assignments and dependencies stay with the orchestrator — they need conversation context.
 
 - **Pass:** approved spec (`i1-spec.md`) including its Design Decisions, active role set (from `f2-architecture.md`), Task types + Documentation Policy below.
-- **Expect:** ordered draft list with proposed role + description + done condition per task. Orchestrator reviews roles, adjusts dependencies, writes tasks into `i2-plan.md`.
+- **Expect:** ordered draft list with proposed role + description + done condition per task, and a `confidence: low — <reason>` flag on any DEV task that warrants one. Orchestrator reviews roles, adjusts dependencies, writes tasks into `i2-plan.md`.
 
 **Output:**
 - Write `i2-plan.md` (create the file with a `# Iteration NNN Plan` heading):
@@ -92,5 +93,6 @@ After writing Tasks, **immediately run the Test Plan phase** (load `${CLAUDE_PLU
 - `full` — task title + role + description + dependencies + testability/done condition.
 - `sparse` — task title + role + one-line description. Drop dependencies unless critical, drop testability note.
 - `minimal` — task title + role only (one line per task). No description, no deps.
+- `confidence: low` flags are kept at every `detail` level — the Test Plan depends on them.
 
 **Bundle handling**: when the iteration has multiple epics, `i2-plan.md` Tasks section has one sub-section per epic. Tasks within each sub-section are tagged with the parent epic (e.g. `EP-3 DEV-1 — Index schema`). The straightforward / judgment-needed checkpoint rule applies to the bundle as a whole, not per epic.

@@ -116,6 +116,8 @@ slug: <slug>
 
 Run phases forward in one session. After each phase completes, advance `current_phase` in `change-state.md` and run the next. Do not ask the user to re-invoke `/agile-dev:change`.
 
+**Subagent models.** Set each `Agent` call's `model` by role per `${CLAUDE_PLUGIN_ROOT}/pipeline/subagents.md` (read it once per session).
+
 **Token usage log.** Every `Agent` tool call's result carries a usage block (`subagent_tokens`, `tool_uses`, `duration_ms`). Keep a running tally of `subagent_tokens` and the call count for the phase currently in progress, then when it finishes hand the totals to `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/log_tokens.py --file .project-artifacts/token-usage.md --phase "<phase name>" --context "Standalone change (<slug>)" --tokens <total> --calls <count>` instead of formatting the row by hand — it creates the header on first use and computes the cumulative total. Diagnostic only — don't narrate it in chat unless asked.
 
 **Pipeline lessons log.** Write an entry to `.project-artifacts/pipeline-lessons.md` (create with a header if missing) if a phase's checkpoint got rejected because the draft substantively misread the request or added scope nobody asked for — not just a wording or style preference. Format: `## <YYYY-MM-DD> · Standalone change (<slug>) · <short title>` then `**What happened:**` / `**Why:**` / `**How resolved:**`, one to two sentences each. Separate from `pipeline-feedback.md` (user-authored); this one is pipeline-authored, written automatically. Don't log ordinary revisions, only genuine mistakes.
@@ -155,7 +157,7 @@ Run phases forward in one session. After each phase completes, advance `current_
 **Load:** `${CLAUDE_PLUGIN_ROOT}/pipeline/development.md`; `spec.md`, `plan.md`.
 
 1. Baseline in-process suite. Pre-existing failures = separate tasks.
-2. TDD: failing tests first, implement, refactor.
+2. Implement per development.md's principles (reuse first, smallest complete change, surgical diff). Tests per the plan's risk-based selection, written alongside the code. Bug fixes red-first: reproduce with a failing test before fixing (`${CLAUDE_PLUGIN_ROOT}/pipeline/debugging.md`).
 3. In-process levels only. Wire external interfaces for Verification.
 4. Commit small and often. No hardcoded credentials.
 5. Self-review checklist.

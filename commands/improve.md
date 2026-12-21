@@ -39,7 +39,8 @@ Configure the policy knobs for this project: autonomy, detail, test_coverage, pa
    > - `minimal` — one-line outputs; just enough to drive the next phase.
    >
    > **Test coverage** — how much testing the pipeline produces:
-   > - `thorough` (recommended default) — BDD per AC, regression for touched code.
+   > - `risk-based` (recommended default) — one BDD scenario per AC, plus tests only for what code reading can't prove (integrations, persistence, concurrency, config), costly mistakes (money, auth, data loss), low-confidence areas, and every bug fixed; regression tests for risky touched code.
+   > - `thorough` — BDD per AC plus edge / failure cases for every AC, regression for all touched code. For safety-critical work.
    > - `minimal` — one happy-path scenario per AC; skip edge cases.
    > - `none` — skip Test Plan + Verification entirely. Manual smoke only.
    >
@@ -54,7 +55,7 @@ Configure the policy knobs for this project: autonomy, detail, test_coverage, pa
    > - `always` — force it on regardless of how the idea reads.
    > - `never` — skip it even if the auto-trigger would fire. Does not affect the separate MUST-VERIFY research gate.
    >
-   > Reply with six values (e.g. `semi-automatic full thorough each xl auto`) or press Enter for the recommended defaults.
+   > Reply with six values (e.g. `semi-automatic full risk-based each xl auto`) or press Enter for the recommended defaults.
 
 3. Parse + validate. Repeat with error on invalid values.
 
@@ -178,6 +179,8 @@ Save outputs to:
 Apply the standard checkpoint protocol at each phase.
 
 **One topic at a time — no exceptions.** For interactive Q&A in any of these phases (and in Analysis, Step 3): ask a single question, wait for the user's actual answer, then ask the next. Never dump two or more questions in one message, even ones that seem related or quick.
+
+**Subagent models.** Set each `Agent` call's `model` by role per `${CLAUDE_PLUGIN_ROOT}/pipeline/subagents.md` (read it once per session) — e.g. `opus` for the spec critic, `sonnet` for drafting, `haiku` for mechanical inventory such as Analysis's codebase scan.
 
 **Token usage log.** Every `Agent` tool call's result carries a usage block (`subagent_tokens`, `tool_uses`, `duration_ms`). Keep a running tally of `subagent_tokens` and the call count across each phase's `Agent` calls, then after that phase's checkpoint APPROVE hand the totals to `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/log_tokens.py --file .project-artifacts/token-usage.md --phase "<phase name>" --context "Foundation" --tokens <total> --calls <count>` instead of formatting the row by hand — it creates the header on first use and computes the cumulative total. Diagnostic only — don't narrate it in chat unless asked. Covers delegated subagent work only, not the orchestrator's own direct generation.
 

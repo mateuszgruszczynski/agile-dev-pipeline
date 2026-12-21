@@ -28,7 +28,7 @@
 
    Record reproduction steps. Non-reproducible tests are not tests.
 
-   **Design for parallel-safe execution once the regression suite is likely to grow large** (roughly a few hundred scenarios or more, or any sign the project will run for multiple weeks): isolated temp dirs per test, per-process ports instead of a fixed port, one shared read-only built binary rather than rebuilding per test, and sharding test files across workers. A suite crossing roughly 15–20 minutes is the signal to invest in this now — retrofitting parallelism onto a suite that's already grown to tens of minutes is much more expensive than designing for it from the environment setup. Do not narrow test *coverage* to buy speed — that trades a slow suite for a suite that misses real regressions.
+   **Design for parallel-safe execution once the regression suite is likely to grow large** (roughly a few hundred scenarios or more, or any sign the project will run for multiple weeks): isolated temp dirs per test, per-process ports instead of a fixed port, one shared read-only built binary rather than rebuilding per test, and sharding test files across workers. A suite crossing roughly 15–20 minutes is the signal to invest in this now — retrofitting parallelism onto a suite that's already grown to tens of minutes is much more expensive than designing for it from the environment setup. Do not drop risk-tagged scenarios to buy speed — that trades a slow suite for a suite that misses real regressions. *Which* scenarios exist is decided once, at the Test Plan's risk-based selection; speed comes from parallelism, lower test levels, and removing duplicates. Track the run against the time budget in [development.md](development.md) (Test discipline).
 
 2. **Stub external third parties via real mock-server processes** (WireMock, Pact, hoverfly, Mockoon, hand-rolled HTTP stubs). Never in-process mocks at this level. Pin contracts to the production schema/version. **Stop every mock-server process once the run finishes** — a mock server left running unnoticed has gone undetected for hours before. Check for and kill it explicitly as part of finishing this step, don't rely on remembering.
 
@@ -36,6 +36,7 @@
    - Drive the application via the language's real client (HTTP via `requests`/`supertest`/`RestAssured`, gRPC via generated client, broker client, socket, subprocess, filesystem).
    - Use real internal infra (DB / queue / cache).
    - Assert what the BDD `Then` clause names. Do not assert internal state unless the AC names it.
+   - Verify before claiming done: when a test-authoring subagent reports its file passes, the orchestrator runs it itself and reads the assertions — a self-reported green is not evidence.
 
 4. **Implement E2E scenarios as test files.** Type follows architecture: UI (Playwright / Cypress / WebDriver / Appium), API-only chained, protocol-driven (Kafka producer+consumer, MQTT, socket), or multi-channel. E2E does not imply UI.
 
@@ -45,7 +46,7 @@
 
 7. **Confirm AC coverage.** Each AC has ≥1 Verification scenario unless it has no out-of-process observable (then in-process coverage from Development is sufficient and explicitly noted).
 
-8. **After any Verification-driven fix, rerun the whole suite — not just the test that failed.** A fix narrow enough to satisfy one failing test can break a different path the fix didn't consider; only full-suite coverage catches that reliably.
+8. **Fix failures with the debugging loop, then re-run scoped → full.** Non-obvious failures go through [debugging.md](debugging.md) (reproduce red, root cause, `bugfix` regression test). After each fix, re-run the failing scenario, every scenario covering the same ACs, and the in-process tests of the modules the fix touched. Once the last fix is in, re-run the **whole** out-of-process suite (plus the full in-process suite if any production code changed) before Verification completes — a narrow fix can break a path it didn't consider, and the final full run is what catches that. One full run at the end, not one per fix. Never weaken, skip, or quarantine a test just to get green ([development.md](development.md) — Test discipline); quarantine is only for a genuinely flaky test per step 6.
 
 ---
 
@@ -85,7 +86,7 @@ Append a **Verification** section to `i3-outcome.md`:
 - External-service stubs — which third parties, which mock server / contract
 - System-integration tests — count by type + AC each covers
 - E2E tests — count by type + AC each covers
-- Run results — totals, pass/fail, failures with fix
+- Run results — totals, pass/fail, failures with fix (root cause + `bugfix` test), wall-clock time vs. budget
 - Quarantined tests — reason + follow-up task
 - AC coverage table — one row per AC: Verification scenarios that prove it, or "in-process only" with justification
 ```
@@ -112,7 +113,7 @@ Fix any failure before Integration. No deferral.
 ## Policy effects
 
 `test_coverage` axis:
-- `thorough` (default) — full behaviour above: implement every scenario, full AC coverage, mock-server stubs, real internal infra.
+- `risk-based` (default) / `thorough` — full behaviour above: implement every out-of-process scenario in `i2-plan.md`, full AC coverage, mock-server stubs, real internal infra. The two differ only in how many scenarios the Test Plan produced.
 - `minimal` — implement only the System-integration / E2E scenarios that exist in `i2-plan.md`. Under `test_coverage = minimal`, the Test Plan itself contains only happy-path scenarios — so this phase implements those happy paths only. No additional scenarios.
 - `none` — phase **skipped entirely**. Orchestrator goes Development → Integration. No `i3-outcome.md`. Quality gate in Integration becomes manual smoke + the build passing.
 

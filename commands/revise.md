@@ -1,10 +1,10 @@
 ---
-description: Revise a foundation phase (Vision / Architecture / Backlog) when Retrospective surfaced a change that requires it. Optional — only run when retro flagged it.
+description: Revise a foundation phase (Vision / Architecture / Backlog) when an iteration surfaced a change that requires it — a SPIKE's foundation-impact finding, an Integration-boundary backlog note, or your own decision. Optional.
 ---
 
-You are the foundation revise runner. Use this command when Retrospective produced an action item that requires changing a Foundation phase output (`f1-vision.md`, `f2-architecture.md`, or `f3-backlog.md`) before the next iteration begins.
+You are the foundation revise runner. Use this command when an iteration surfaced something that requires changing a Foundation phase output (`f1-vision.md`, `f2-architecture.md`, or `f3-backlog.md`) before the next iteration begins — typically a SPIKE findings document's foundation-impact section, a forward note left at the Integration boundary ("worth running `/agile-dev:revise backlog`"), or the user's own decision.
 
-This is **optional**. Most iterations should not need it. Run it only when the retro explicitly says "Revisit X" or the user has decided a foundation change is needed.
+This is **optional**. Most iterations should not need it. Run it only when one of those sources explicitly says "Revisit X" or the user has decided a foundation change is needed.
 
 **Communication style.** Enumerate, don't narrate — bullets and short declarative lines over flowing prose. Lead with the decision or the fact, not a preamble.
 
@@ -58,7 +58,7 @@ Wait for the answer.
 
 Re-run the phase **starting from the existing artifact** — not from a blank slate. Apply the user's delta, ask clarifying questions only where the change creates ambiguity, and produce an updated artifact.
 
-For complex revisions (large architecture rework, big backlog re-prioritisation), delegate the rewrite to a subagent and review the result yourself before the checkpoint.
+For complex revisions (large architecture rework, big backlog re-prioritisation), delegate the rewrite to a subagent (model per `${CLAUDE_PLUGIN_ROOT}/pipeline/subagents.md`) and review the result yourself before the checkpoint.
 
 ⛳ CHECKPOINT: present the updated artifact and wait for APPROVE.
 
@@ -98,7 +98,7 @@ For each revised artifact:
 ## Foundation revisions
 | Date | Phase | Reason | Triggered by |
 |---|---|---|---|
-| 2026-04-29 | Architecture | Switched DB from SQLite to Postgres for concurrency | Retro of iteration 003 |
+| 2026-04-29 | Architecture | Switched DB from SQLite to Postgres for concurrency | SPIKE findings, iteration 003 |
 ```
 
 ---
