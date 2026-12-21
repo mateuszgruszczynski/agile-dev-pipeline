@@ -17,7 +17,8 @@
 - Are there hard constraints? (platform, language, existing systems to integrate with, compliance)
 - What is explicitly out of scope?
 - What are the key user journeys? Walk through step-by-step how a user accomplishes their primary goal from start to finish.
-- What is the smallest version of this product that would be genuinely useful to a real user?
+- What is the smallest version of this product that would be genuinely useful to a real user? (→ MVP)
+- What is the earliest thing you'd want to *run and try* — even with fake data and a rough UI — to check we're building the right thing? Which assumptions should it test? (→ First testable version, see below)
 - Are there existing tools, processes, or systems this replaces? What do users currently do instead, and why is that not good enough?
 - What are users' biggest frustrations or pain points today?
 
@@ -34,6 +35,13 @@ The list below is a non-exhaustive starter set. Pick the ones that close real ga
 - "Walk me through how a typical user would use this from start to finish."
 - "What's the one thing users absolutely must be able to do on day one?"
 - "What does a successful interaction look like from the user's perspective?"
+
+**First testable version vs. MVP — two different milestones.** Don't let the MVP stand in for the first thing the user can try; in practice that pushes the first hands-on feedback to 70–80% of the way through the project.
+- **First testable version (walking skeleton)** — the earliest build the user can launch and walk through the core journey end to end, shallowly. Hardcoded or sample data, stubbed integrations, a single happy path, and a rough UI are all acceptable. Its purpose is *learning*: run it, react to it, verify assumptions, steer the backlog. Target: reachable within roughly the first 2 iterations after project setup.
+- **MVP** — the minimum feature set that is genuinely *useful* to a real user and worth a first release.
+- **Release versions** — everything after, via `/agile-dev:release`.
+
+Define the first testable version explicitly: which journey steps it covers (all of the core journey, thinly — or the first 1–3 steps if the full journey can't be thin enough), what is faked, and **which assumptions it is meant to test** (from the confirmed-assumptions register in deep-requirements mode, otherwise the top 1–3 "we believe users want X" guesses). The Backlog phase turns this into the `Skeleton` slice. *Existing codebases (`/agile-dev:improve`) where the app already runs: skip this — write "n/a — app already runnable" and the feedback cadence starts at iteration 1.*
 
 **Build the Impact Map before drafting.** Once the opening Q&A gives enough material, structure it explicitly instead of leaving it as scattered answers:
 
@@ -74,8 +82,9 @@ For a small, clearly-specified, self-contained app (deep-requirements mode off),
 - Rough success criteria
 - Glossary seeded in `.project-artifacts/glossary.md` (separate file, not part of `f1-vision.md`)
 - Key user journeys (1–3 step-by-step narratives of primary use cases, written from the user's perspective)
-- MVP definition: the minimum feature set for a first usable, demonstrable version
+- **First testable version:** journey steps covered (thinly), what is faked or hardcoded, what the user will do to try it (3–6 steps), and the assumptions it should test
+- MVP definition: the minimum feature set for a first genuinely useful, releasable version
 - **(deep-requirements mode)** Concrete interpretation: the confirmed worked examples (input → expected output) and the explicit non-goals. These become the reference subagents and later phases check their work against.
 - **(deep-requirements mode)** Confirmed assumptions: the intent and external-world assumptions the user verified or corrected, with any still-open items flagged.
 
-**⛳ CHECKPOINT Vision:** User reviews and approves the Vision Statement, Impact Map, user journeys, and MVP definition before proceeding. In deep-requirements mode, the worked examples, non-goals, and confirmed assumptions are part of what's approved — they are the contract against which the build's correctness is later judged.
+**⛳ CHECKPOINT Vision:** User reviews and approves the Vision Statement, Impact Map, user journeys, first testable version, and MVP definition before proceeding. In deep-requirements mode, the worked examples, non-goals, and confirmed assumptions are part of what's approved — they are the contract against which the build's correctness is later judged.

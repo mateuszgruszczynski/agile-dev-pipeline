@@ -20,6 +20,7 @@ import re
 import sys
 
 SIZE_POINTS = {"XS": 1.0, "S": 1.7, "M": 3.0, "L": 5.2, "XL": 9.0, "XXL": 15.6}
+SLICE_RANK = {"skeleton": 0, "mvp": 1, "deferred": 2}
 
 
 def parse_table(lines, heading_pat):
@@ -179,20 +180,49 @@ def main():
     def independently_unblocked(e):
         return all(is_done(d) for d in e["depends_on"])
 
+    # Skeleton-first gate: while any Skeleton epic is still open, only Skeleton epics are
+    # scheduled — padding a skeleton iteration with MVP depth delays the first testable
+    # version, which is exactly what the slice exists to bring forward. A smaller-than-budget
+    # iteration is the intended trade. Lifted automatically if it would leave nothing to run
+    # (e.g. a Skeleton epic wrongly depends on an MVP one) — reported in `warnings`.
+    skeleton_open = any(e["slice"].lower() == "skeleton" and e["status"] != "DONE" for e in epics.values())
+    excluded_pre_skeleton = []
+    warnings = []
+
+    def gated_pre_skeleton(e):
+        return skeleton_open and e["slice"].lower() != "skeleton"
+
     pool = []
     for e in candidates:
         if needs_findings_blocked(e):
             excluded_needs_findings.append(e["id"])
             continue
-        if e["slice"] == "Deferred" and not mvp_released:
+        if e["slice"].lower() == "deferred" and not mvp_released:
             excluded_deferred.append(e["id"])
             continue
         if independently_unblocked(e):
             pool.append(e)
 
-    # --- step 3: order — priority asc (P1 first), size desc, stable by submission order ---
+    if skeleton_open:
+        gated = [e for e in pool if gated_pre_skeleton(e)]
+        if len(gated) < len(pool):
+            pool = [e for e in pool if not gated_pre_skeleton(e)]
+            excluded_pre_skeleton = [e["id"] for e in gated]
+        else:
+            skeleton_open = False  # nothing Skeleton is runnable → lift the gate
+            if gated:
+                warnings.append("Skeleton-first gate lifted: open Skeleton epics are all blocked "
+                                "(check their Depends on — a Skeleton epic should only depend on Skeleton epics)")
+
+    # --- step 3: order — slice (Skeleton → MVP → Deferred), then priority asc (P1 first),
+    #     size desc, stable by submission order. Slice first so the first testable version
+    #     is reached before MVP depth; a missing/unknown slice ranks with MVP. ---
     pr_rank = {"P1": 0, "P2": 1, "P3": 2}
-    pool.sort(key=lambda e: (pr_rank.get(e["priority"], 9), -e["points"], e["submission_order"]))
+
+    def sort_key(e):
+        return (SLICE_RANK.get(e["slice"].lower(), 1), pr_rank.get(e["priority"], 9), -e["points"], e["submission_order"])
+
+    pool.sort(key=sort_key)
 
     # --- step 4: greedy build, single-pass stop-on-first-fail ---
     bundle = []
@@ -221,12 +251,14 @@ def main():
     changed = True
     while changed:
         changed = False
-        for e in candidates:
+        for e in sorted(candidates, key=sort_key):
             if e["id"] in bundled_ids:
                 continue
             if needs_findings_blocked(e):
                 continue  # hard barrier — never relaxed by bundling, only an actual DONE spike clears it
-            if e["slice"] == "Deferred" and not mvp_released:
+            if e["slice"].lower() == "deferred" and not mvp_released:
+                continue
+            if gated_pre_skeleton(e):
                 continue
             unmet = [d for d in e["depends_on"] if not is_done(d) and d not in bundled_ids]
             if unmet:
@@ -246,10 +278,11 @@ def main():
         unambiguous = False
         reason = f"single epic {bundle[0]['id']} ({bundle[0]['size']}, {bundle[0]['points']}pt) exceeds budget on its own"
     elif stopped_boundary is not None:
-        # tie = same priority + same size (hence identical points) as the boundary candidate
+        # tie = same slice + priority + size (hence identical points) as the boundary candidate
         tied = [c["id"] for c in pool
                 if c["id"] != stopped_boundary["id"]
                 and c["id"] not in bundled_ids
+                and SLICE_RANK.get(c["slice"].lower(), 1) == SLICE_RANK.get(stopped_boundary["slice"].lower(), 1)
                 and c["priority"] == stopped_boundary["priority"]
                 and c["size"] == stopped_boundary["size"]]
         if tied:
@@ -265,8 +298,10 @@ def main():
         "unambiguous": unambiguous,
         "reason": reason,
         "excluded_deferred_pre_mvp": excluded_deferred,
+        "excluded_pre_skeleton": excluded_pre_skeleton,
         "excluded_needs_findings_from": excluded_needs_findings,
         "mvp_released": mvp_released,
+        "warnings": warnings,
         "errors": errors,
     }))
 

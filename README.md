@@ -97,7 +97,7 @@ Vision → Architecture → Backlog            Refinement → Decomposition + Pl
 | **Analysis** *(improve mode only)* | Snapshot of the existing codebase | Yes |
 | **Vision** | Statement of what we're building and why | Yes |
 | **Architecture** | Tech stack, component layout, integration plan | Yes |
-| **Backlog** | Prioritised list of epics | Yes |
+| **Backlog** | Prioritised list of epics, sliced Skeleton / MVP / Deferred, with a milestone forecast | Yes |
 | **Environment** | Production build recipe; optional dev container only when the stack needs one | Notify (semi-auto) / Yes (user-driven) |
 
 ### Iteration phases
@@ -109,6 +109,16 @@ Vision → Architecture → Backlog            Refinement → Decomposition + Pl
 | **Development** | Code + **in-process** tests (Unit, Component) | None |
 | **Verification** | **Out-of-process** tests (System-integration, E2E) run against the running application | None |
 | **Integration** | Production build, manual smoke test, demo readiness | Auto-continue on green |
+
+### Milestones: first testable version → MVP → releases
+
+| Milestone | What it is | When |
+|---|---|---|
+| **First testable version** (`Skeleton` slice) | Thinnest build that runs the core journey end to end — fake data, stubs and rough UI allowed. For trying it, giving feedback, and checking Vision's assumptions. | Targeted at ~2 iterations after setup; the bundler schedules only Skeleton epics until it's reached |
+| **MVP** (`MVP` slice) | The depth that makes it genuinely useful and releasable | First `/agile-dev:release` |
+| **Releases** (`Deferred` slice and beyond) | Everything after | Each `/agile-dev:release` |
+
+**Feedback points.** Once the first testable version exists, the pipeline stops for you to run the app and react — at the skeleton milestone (every autonomy setting), whenever a journey step reaches MVP depth, and at the latest every `feedback_every` iterations (default 5, `0` = off, in `policy.md`). Each one hands you a runnable build, a short "try this" list and the assumptions to check; your answers become backlog changes (bugs → FIX epics, contradictions → `/agile-dev:revise`). In a 50-iteration project that's roughly 10 prompts, not 45. The checkpoint footer shows progress as `Skeleton ✓ · MVP 4/9`.
 
 Design and behaviour are settled together at the **Refinement** checkpoint, so the rest of the iteration runs without further approvals (under the default `semi-automatic` autonomy). The old separate Test Plan and Retrospective checkpoints are gone — test scenarios are produced inside Decomposition + Plan, and the iteration-boundary decision happens at the Integration checkpoint.
 
@@ -465,7 +475,8 @@ agile-dev-pipeline/
   scripts/                        ← stdlib-only Python for mechanical steps (no tokens spent)
     bundle_select.py              ← iteration bundler
     backlog_integrity_check.py    ← broken epic-ID references + dependency cycles
-    checkpoint_footer.py          ← progress footer line
+    checkpoint_footer.py          ← progress footer line (incl. Skeleton / MVP milestones)
+    feedback_check.py             ← decides whether an iteration is a hands-on feedback point
     log_tokens.py                 ← token-usage log rows
 ```
 

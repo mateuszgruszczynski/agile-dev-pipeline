@@ -78,10 +78,13 @@ Configure the policy knobs for this project — autonomy (how often we pause for
    packaging: <chosen>
    iteration_size: <chosen>
    requirement_rigor: <chosen>
+   feedback_every: 5
 
    ## Notes
    <empty — add reasons or context here, or change values directly above>
    ```
+
+   `feedback_every` is not part of the menu — it's written with its default. It caps how many iterations may pass without a hands-on feedback point once the first testable version exists (see `/agile-dev:iterate`'s feedback points); `0` disables the cap, leaving only the milestone triggers. Mention it in one line after the confirmation so the user knows it's there.
 
 6. Confirm: `Policy set: <autonomy> / <detail> / <test_coverage> / <packaging> / iteration ~<iteration_size> / requirement_rigor=<chosen>. Stored in .project-artifacts/policy.md (edit by hand to change later).`
 
@@ -225,6 +228,7 @@ version: unreleased
 current_phase: <phase name>
 current_epic: <epic name or "none">
 iteration: <N>
+last_feedback_iteration: 0
 
 ## Phase enums
 
@@ -240,11 +244,12 @@ iteration: <N>
 - Environment ✓
 
 ## Backlog (copy from f3-backlog.md, keep in sync)
-| ID | Priority | Epic | Size | Status | Slice | Depends on |
-|---|---|---|---|---|---|---|
-| EP-1 | P1 | User Authentication | M | DONE | MVP | — |
-| EP-2 | P1 | CSV Import | S | IN_PROGRESS | MVP | EP-1 |
-| EP-3 | P2 | Dashboard | L | TODO | Deferred | — |
+| ID | Priority | Epic | Size | Status | Slice | Step | Depends on |
+|---|---|---|---|---|---|---|---|
+| EP-1 | P1 | Project scaffold + local run | S | DONE | Skeleton | cross-cutting | — |
+| EP-2 | P1 | CSV import — skeleton (one hardcoded format) | S | IN_PROGRESS | Skeleton | Import | EP-1 |
+| EP-3 | P1 | CSV import — all formats, validation | M | TODO | MVP | Import | EP-2 |
+| EP-4 | P2 | Dashboard | L | TODO | Deferred | Review | — |
 
 ## Completed iterations
 | # | Epics | Status | Closed | Notes | Outcome |
@@ -259,13 +264,18 @@ iteration: <N>
 ## Foundation revisions
 | Date | Phase | Reason | Triggered by |
 |---|---|---|---|
+
+## Feedback
+| Iteration | Trigger | Outcome |
+|---|---|---|
 ```
 
 Notes:
 - `mode` is `greenfield` for projects started with `/agile-dev:start`, `improve` for `/agile-dev:improve`.
 - `version` is `unreleased` until the first `/agile-dev:release`; thereafter it tracks the latest released version.
 - The `Completed iterations` table is empty until the first iteration closes; `/agile-dev:iterate` appends rows at iteration close. Split iterations (mid-iteration recovery Tier 2) appear as `<NNN>-A` and `<NNN>-B` rows. The `Status` column is `DONE` for completed iterations and `ABANDONED` for Tier 3 closures. The `Notes` column carries a one-line summary (or the abandonment reason). The `Outcome` column links to `i3-outcome.md` for completed iterations. The `Epics` column lists every epic bundled into the iteration with its t-shirt size in parens; a bundle joins them with ` + `.
-- The `Releases` and `Foundation revisions` tables stay empty until their respective commands run; keep the headings as placeholders so the format stays consistent.
+- `Slice` is `Skeleton` / `MVP` / `Deferred`; `Step` is the epic's journey step from Vision (or `cross-cutting`). `last_feedback_iteration` and the `Feedback` table are maintained by `/agile-dev:iterate`'s feedback points (Step 3, Iteration boundary). Older state files without `Step` / `last_feedback_iteration` / `Feedback` still work — missing values default to none / `0` / empty.
+- The `Releases`, `Foundation revisions`, and `Feedback` tables stay empty until their respective commands run; keep the headings as placeholders so the format stays consistent.
 - Update `status` to `COMPLETE` when all epics are `DONE`.
 - **`ID` and `Depends on` are load-bearing, not decorative.** `/agile-dev:iterate`'s bundler, the checkpoint footer, and the backlog integrity check all parse this table as data (see [iterate.md](../commands/iterate.md) Step 2) — `ID` must be the epic's stable `EP-<n>` and `Depends on` must use IDs, comma-separated, `—` if none, `needs-findings-from:<id>` for a SPIKE design-blocker (see [backlog.md](../pipeline/backlog.md)). Keep this table byte-for-byte in sync with `f3-backlog.md`'s own table, not just approximately.
 

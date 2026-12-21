@@ -74,10 +74,13 @@ Configure the policy knobs for this project: autonomy, detail, test_coverage, pa
    packaging: <chosen>
    iteration_size: <chosen>
    requirement_rigor: <chosen>
+   feedback_every: 5
 
    ## Notes
    <empty>
    ```
+
+   `feedback_every` is not part of the menu — written with its default; it caps iterations between hands-on feedback points (`0` disables the cap). Mention it in one line after the confirmation.
 
 6. Confirm: `Policy set: <autonomy> / <detail> / <test_coverage> / <packaging> / iteration ~<iteration_size> / requirement_rigor=<chosen>.`
 
@@ -169,7 +172,7 @@ For each phase: load its file from the table above, follow the phase definition,
 
 - **Vision** (`vision.md`) — describe the desired end state. Use Analysis output to frame what is missing or needs to change. Do not re-describe what already works correctly. **Set requirement rigor:** read `requirement_rigor` from `.project-artifacts/policy.md`. `always` turns on deep-requirements mode (the concrete interpretation playback in `vision.md`) unconditionally; `never` leaves it off regardless of the triggers below; `auto` (default) turns it on when the improvement is vaguely specified or depends on external data / APIs the codebase doesn't already use — the existing code grounds *what is*, not *what you intend to add*. `auto` skips it for a precise, self-contained change.
 - **Architecture** (`architecture.md`) — start from the C4 diagrams in Analysis. Describe only the changes: what to add, remove, or restructure. Flag any breaking changes to existing interfaces.
-- **Backlog** (`backlog.md`) — seed epics from the gap between Analysis and Vision. Include REFACTOR, FIX, and MIGRATION epic types alongside FEATURE. Tech debt from Analysis becomes explicit epics with priority, not hidden scope. **On this checkpoint's APPROVE, write the full `state.md` skeleton, not just mark the phase ✓**: a `Backlog` table mirroring `f3-backlog.md`, an empty `Completed iterations` table with its header row, and `iteration: 1` — the same skeleton `/agile-dev:start`'s state file already gets from the beginning. Without this, `/agile-dev:iterate` Step 4 and `/agile-dev:revise` have nothing to append to or sync, and the orchestrator ends up inventing these sections by hand at the first iteration.
+- **Backlog** (`backlog.md`) — seed epics from the gap between Analysis and Vision. Include REFACTOR, FIX, and MIGRATION epic types alongside FEATURE. Tech debt from Analysis becomes explicit epics with priority, not hidden scope. **Slices:** if the existing app already runs, use only `MVP` / `Deferred` — no `Skeleton` slice; feedback points then run from iteration 1 (journey-step + `feedback_every` triggers). If Analysis found the app doesn't run end to end (broken build, half-finished rewrite), use a `Skeleton` slice for "get it running again on the core journey" exactly as in greenfield. **On this checkpoint's APPROVE, write the full `state.md` skeleton, not just mark the phase ✓**: a `Backlog` table mirroring `f3-backlog.md` (including the `Slice` and `Step` columns), an empty `Completed iterations` table with its header row, an empty `Feedback` table, `iteration: 1`, and `last_feedback_iteration: 0` — the same skeleton `/agile-dev:start`'s state file already gets from the beginning. Without this, `/agile-dev:iterate` Step 4 and `/agile-dev:revise` have nothing to append to or sync, and the orchestrator ends up inventing these sections by hand at the first iteration.
 
 Save outputs to:
 - `.project-artifacts/f1-vision.md`

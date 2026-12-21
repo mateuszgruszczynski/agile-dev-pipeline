@@ -12,7 +12,7 @@ These are quality gates, not phases. They are checked from inside the phases lis
 
 **Conditions:**
 - Epic has a name, type (FEATURE / INFRA / FIX / etc.), priority, and rough size
-- Epic has a Journey step (or "cross-cutting") and a Slice (`MVP` / `Deferred`) — see the Story Map in [backlog.md](backlog.md)
+- Epic has a Journey step (or "cross-cutting") and a Slice (`Skeleton` / `MVP` / `Deferred`) — see the Story Map in [backlog.md](backlog.md)
 - Description states what the epic delivers and why it matters
 - 2–3 key scenarios are written (`As a [user], I can [action]`)
 - 3–5 high-level acceptance criteria are listed

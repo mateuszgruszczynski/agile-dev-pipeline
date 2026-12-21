@@ -2,7 +2,7 @@
 description: Report current agile-dev pipeline status (current phase, epic, backlog, completed iterations, next step)
 ---
 
-Read `.project-artifacts/state.md`, then report the current pipeline state in a concise summary. Do not read any pipeline phase files — all information needed is in `state.md`.
+Read `.project-artifacts/state.md`, then report the current pipeline state in a concise summary. Do not read any pipeline phase files — all information needed is in `state.md` (plus one script call for the milestone line, below).
 
 **Communication style.** Enumerate, don't narrate — the format below already is the point; don't add narrative framing around it.
 
@@ -36,6 +36,10 @@ Render only the rows that apply to the project's mode. `improve` mode includes A
 **Backlog**
 
 Render the backlog table from `state.md`, including the Status column.
+
+**Milestones**
+
+Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkpoint_footer.py --state .project-artifacts/state.md` and show its milestone part (`Skeleton ✓ · MVP 4/9`, or `MVP released`) — omit this section if it prints none. Add one line: `Last feedback point: iteration <last_feedback_iteration>` (or "none yet"), and render the `Feedback` table from `state.md` if it has rows.
 
 **Completed iterations**
 

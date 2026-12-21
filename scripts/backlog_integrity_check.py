@@ -82,11 +82,23 @@ def main():
 
     cycle = find_cycle(graph)
 
+    # Slice consistency (warning, not failure): a Skeleton epic that depends on a non-Skeleton
+    # epic can't be reached before that MVP/Deferred work — the first testable version would
+    # silently wait on it, and the bundler's Skeleton-first gate would have to be lifted.
+    slice_of = {r.get("ID", "").strip(): r.get("Slice", "").strip().lower() for r in rows}
+    slice_warnings = []
+    for eid, deps in graph.items():
+        if slice_of.get(eid) == "skeleton":
+            for d in deps:
+                if d in slice_of and slice_of[d] != "skeleton":
+                    slice_warnings.append({"epic": eid, "depends_on_non_skeleton": d, "slice": slice_of[d]})
+
     ok = not broken_refs and not cycle
     print(json.dumps({
         "ok": ok,
         "broken_refs": broken_refs,
         "cycle": cycle,
+        "slice_warnings": slice_warnings,
         "note": "structural check only — does not verify semantic AC-implied dependencies, see pipeline/backlog.md",
     }))
     sys.exit(0 if ok else 1)

@@ -45,7 +45,7 @@ Proceed directly to Step 3 (standalone).
 
 2. **Add the epic to the backlog:**
    - Choose a slug from the change description (lowercase, hyphens).
-   - Append to `f3-backlog.md` as a new epic detail block. Use the change description as the epic description. Size: `M` (default; user can adjust). Priority: `P1`. Status: `TODO`.
+   - Append to `f3-backlog.md` as a new epic detail block. Use the change description as the epic description. Size: `M` (default; user can adjust). Priority: `P1`. Status: `TODO`. Slice: `MVP` before the first release, `Deferred` after it (it runs now regardless — the slice only records where it belongs). Step: the journey step it touches, or `cross-cutting`. Next ID: highest existing `EP-<n>` + 1.
    - Add a corresponding row to the Backlog table in `state.md`.
 
 3. **Set the iteration state:**
@@ -53,7 +53,7 @@ Proceed directly to Step 3 (standalone).
    - Set `current_phase: Refinement`.
    - Create the iteration directory: `iterations/<NNN>-<slug>/`.
 
-4. **Load and follow `${CLAUDE_PLUGIN_ROOT}/commands/iterate.md` from Step 3** (phases only — Step 1, 2, and the bundle algorithm are already done; the epic is picked). Run all phases (Refinement → Decomposition+Plan → Development → Verification → Integration) exactly as the iterate command would. Artifacts go to `iterations/<NNN>-<slug>/` as normal iteration files (`i1-spec.md`, `i2-plan.md`, `i3-outcome.md`). Step 4 (close the iteration) runs at the end and updates `state.md` and CHANGELOG as for any iteration.
+4. **Load and follow `${CLAUDE_PLUGIN_ROOT}/commands/iterate.md` from Step 3** (including its feedback-point check at the iteration boundary) (phases only — Step 1, 2, and the bundle algorithm are already done; the epic is picked). Run all phases (Refinement → Decomposition+Plan → Development → Verification → Integration) exactly as the iterate command would. Artifacts go to `iterations/<NNN>-<slug>/` as normal iteration files (`i1-spec.md`, `i2-plan.md`, `i3-outcome.md`). Step 4 (close the iteration) runs at the end and updates `state.md` and CHANGELOG as for any iteration.
 
 ---
 

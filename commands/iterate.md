@@ -4,7 +4,7 @@ description: Run iteration phases continuously through Refinement / Decompositio
 
 Iteration phase runner. Runs the iteration loop forward through every phase until it hits a ⛳ CHECKPOINT or backlog exhaustion. State is saved to `state.md` after each approval; closing the session at any point is a safe pause.
 
-**Checkpoint footer.** Every ⛳ CHECKPOINT presentation in this command — Environment, Refinement, Decomposition + Plan, Integration — ends with one compact progress line. Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkpoint_footer.py --state .project-artifacts/state.md` and print its stdout verbatim (`Progress: Iteration <N> · <epic> · <X>/<Y> epics done`) — don't re-derive it by reading the Backlog table yourself. This is the only status output at checkpoint time — do not print the full `/agile-dev:status` report here.
+**Checkpoint footer.** Every ⛳ CHECKPOINT presentation in this command — Environment, Refinement, Decomposition + Plan, Integration — ends with one compact progress line. Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkpoint_footer.py --state .project-artifacts/state.md` and print its stdout verbatim (`Progress: Iteration <N> · <epic> · <X>/<Y> epics done · Skeleton ✓ · MVP 4/9`) — don't re-derive it by reading the Backlog table yourself. This is the only status output at checkpoint time — do not print the full `/agile-dev:status` report here.
 
 **Communication style.** Applies to every message this command produces. Enumerate, don't narrate — bullets and short declarative lines over flowing prose. Lead with the decision or the fact, not a preamble. At a checkpoint, lead with what's being decided, not a narrative recap of how we got there.
 
@@ -59,7 +59,7 @@ python3 ${CLAUDE_PLUGIN_ROOT}/scripts/bundle_select.py --state .project-artifact
 
 If `$ARGUMENTS` is provided, pass `--force "<epic ids or names, comma/plus-separated>"` instead of `--budget` logic changing — the script validates the forced set itself (every named epic must be `TODO` and unblocked, deps satisfied by `DONE` or by another epic in the same forced set) and refuses with a clear reason if not. A forced, successful result always has `unambiguous: true` and skips straight to step 7 below — the user naming the epic by name *is* the explicit confirmation the ambiguity gate exists to require.
 
-The script's JSON result gives you everything step 5 below needs: `bundle` (id/name/size/points/priority per epic), `total_points`, `unambiguous`, `reason` (when ambiguous: a lone oversized epic, or a tie at the same priority/size for the last slot), plus `excluded_deferred_pre_mvp` and `excluded_needs_findings_from` for epics it deliberately left out. The algorithm the script implements — unblocked-pool filtering, the Deferred-pre-MVP gate, priority/size ordering, the closer-to-budget greedy walk, the chain re-check, the `needs-findings-from` hard barrier (see [backlog.md](../pipeline/backlog.md)) — is documented in the script's own docstring; this file doesn't duplicate it twice. If the script's behavior and this paragraph ever disagree, the script is buggy — fix it, don't route around it by hand-deriving the bundle instead.
+The script's JSON result gives you everything step 5 below needs: `bundle` (id/name/size/points/priority per epic), `total_points`, `unambiguous`, `reason` (when ambiguous: a lone oversized epic, or a tie at the same slice/priority/size for the last slot), plus `excluded_deferred_pre_mvp` and `excluded_needs_findings_from` for epics it deliberately left out. The algorithm the script implements — unblocked-pool filtering, the Deferred-pre-MVP gate, slice-then-priority-then-size ordering, the Skeleton-first gate (while any `Skeleton` epic is open, only Skeleton epics are scheduled — a smaller-than-budget iteration is intended, it brings the first testable version forward; `excluded_pre_skeleton` lists what waited; the gate lifts itself with a `warnings` entry if every open Skeleton epic is blocked), the closer-to-budget greedy walk, the chain re-check, the `needs-findings-from` hard barrier (see [backlog.md](../pipeline/backlog.md)) — is documented in the script's own docstring; this file doesn't duplicate it twice. If the script's behavior and this paragraph ever disagree, the script is buggy — fix it, don't route around it by hand-deriving the bundle instead.
 
 5. **Present the bundle, and decide whether to pause** (per the `autonomy` policy):
 
@@ -216,12 +216,39 @@ This is separate from `pipeline-feedback.md` (user-authored — the user appends
 - Auto-continue when all of: build green, every non-quarantined Verification scenario passed, every AC covered.
 - Otherwise ⛳ CHECKPOINT: present `i3-outcome.md`. User chooses APPROVE (accept), REJECT (loop back — see *Mid-iteration recovery*), or release boundary.
 
-**Release boundary:** if APPROVE *and* this iteration is a release boundary (MVP done, milestone), stop and say `Integration approved. Release boundary — run /agile-dev:release before continuing.`
+**Release boundary:** if APPROVE *and* this iteration is a release boundary (all `Skeleton` + `MVP` epics DONE and no release yet, or a user-declared milestone), run the feedback point below first if it fired, then stop and say `Integration approved. Release boundary — run /agile-dev:release before continuing.`
 
 **If Integration surfaced a real foundation-impact finding** (a SPIKE epic's findings document named a needed Vision/Architecture/Backlog change — see [integration.md](../pipeline/integration.md) step 9): handle this before the ordinary iteration-boundary question below, regardless of `autonomy` — a foundation change is a hard handoff, not a routine approval, the same way a generated dev container or a real-credential request already pause regardless of autonomy elsewhere in this pipeline. Offer:
 > `Iteration <N>'s spike flagged a foundation change: <phase>. Run /agile-dev:revise <phase> now with the delta pre-filled from the findings? (yes / handle it manually later)`
 - **yes** → load and follow `commands/revise.md` for that phase, passing the findings document as the delta source (same as `/agile-dev:revise <phase> --from <findings path>` — see `revise.md`'s delta-source option) so the user only confirms rather than re-describing the change. One checkpoint per phase needing revision. Then continue to the ordinary iteration-boundary question below.
 - **handle it manually later** → note it was flagged and deferred, continue to the ordinary iteration-boundary question below. Nothing is lost — the findings document still has it.
+
+**Feedback point — hands-on check of the running app.** The pipeline otherwise rolls from iteration to iteration without the user ever trying the build; this is where they do, at meaningful moments rather than every iteration. Integration already ran the check (see [integration.md](../pipeline/integration.md) step 6a) — reuse its JSON; if it's missing, run:
+
+```
+python3 ${CLAUDE_PLUGIN_ROOT}/scripts/feedback_check.py --state .project-artifacts/state.md --policy .project-artifacts/policy.md --iteration <N> --closing "<bundled epic IDs>"
+```
+
+`ask: false` → skip this block entirely. `ask: true` → by trigger:
+- **`skeleton`** — the first testable version now exists. **Pauses under every autonomy setting**, like a foundation-change handoff: this is the milestone the whole Skeleton slice exists for.
+- **`step`** (a journey step reached MVP depth) or **`ceiling`** (`feedback_every` iterations without feedback) — pause under `user-driven` and `semi-automatic`. Under `ai-driven`, don't pause: record a `Feedback` row `skipped (ai-driven)` and continue.
+
+Several triggers in one iteration → one prompt, listing all reasons. Present (via `AskUserQuestion` — options `Looks right — continue`, `Skip this time`, and `Other` for typed feedback):
+
+> **Feedback point — <reason: "first testable version ready" / "journey step <X> reached MVP depth" / "<n> iterations since last feedback">**
+> - **Run it:** <exact command or `dist/<NNN>-<slug>/` path + one-line run instruction>
+> - **Try this:** 3–6 concrete steps through the journey, focused on what changed (`changed_since_last_feedback`)
+> - **What's faked / not done yet:** one line (skeleton: the fakes from Vision's First testable version; later: notable Skeleton fakes still in place)
+> - **Assumptions to check** *(skeleton trigger, and any step whose epics carried one)*: one line each, from Vision's First testable version — "does X match what you expected?"
+> - **Anything to change?**
+
+Handle typed feedback item by item, classified out loud in one line each:
+- **Bug** → new `FIX` epic, P1, same slice as the broken epic, into `f3-backlog.md` + `state.md` — the bundler picks it up next.
+- **Change to planned work** (reprioritise, adjust a TODO epic's ACs, new epic, move an epic between slices) → apply directly to `f3-backlog.md` + `state.md`.
+- **Contradicts Vision / Architecture** (an assumption proved wrong, the journey is different) → offer `/agile-dev:revise <phase>` now, same flow as the foundation-impact finding above.
+- **Change to a DONE epic** → new epic describing the change (never reopen a DONE epic).
+
+Then: append a row to the `Feedback` table in `state.md` — `| <N> | <triggers> | <"no changes" / "skipped" / one-line summary of what changed> |` — and set `last_feedback_iteration: <N>` (also on `Looks right` and `Skip`). A feedback point replaces the `user-driven` iteration-boundary question below for this iteration — don't ask twice.
 
 **Iteration boundary (after APPROVE or auto-continue)** — per `autonomy` policy:
 
@@ -229,7 +256,7 @@ This is separate from `pipeline-feedback.md` (user-authored — the user appends
   > `Iteration <N> complete. Any backlog changes before the next iteration? (list changes or press enter to continue)`
   - Changes listed → apply to `f3-backlog.md` and the Backlog table in `state.md`, then close (Step 4).
   - Enter / no changes → close immediately (Step 4).
-- `semi-automatic` (default) / `ai-driven` → **do not ask.** Close immediately and roll into the next iteration. The backlog is editable directly at any time (`f3-backlog.md`), and `/agile-dev:change` adds an epic mid-stream — a per-iteration prompt with an empty default isn't worth the interruption.
+- `semi-automatic` (default) / `ai-driven` → **do not ask.** Close immediately and roll into the next iteration. The backlog is editable directly at any time (`f3-backlog.md`), and `/agile-dev:change` adds an epic mid-stream — a per-iteration prompt with an empty default isn't worth the interruption. Hands-on feedback happens at the feedback points above instead.
 
 ---
 

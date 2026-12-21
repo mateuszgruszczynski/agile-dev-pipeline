@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
 Print the one-line checkpoint progress footer used throughout iterate.md:
-  Progress: Iteration <N> · <current_epic> · <X>/<Y> epics done
+  Progress: Iteration <N> · <current_epic> · <X>/<Y> epics done · Skeleton ✓ · MVP 4/9
+(milestone parts appear only when the Backlog table has a Slice column)
 
 Reads state.md directly so the orchestrator doesn't parse the Backlog table
 and count DONE rows by hand at every checkpoint.
@@ -35,9 +36,31 @@ def main():
 
     rows = parse_table(lines, r"^##\s+Backlog\b")
     total = len(rows)
-    done = sum(1 for r in rows if r.get("Status", "").strip().upper() == "DONE")
 
-    print(f"Progress: Iteration {iteration} · {current_epic} · {done}/{total} epics done")
+    def is_done(r):
+        return r.get("Status", "").strip().upper() == "DONE"
+
+    done = sum(1 for r in rows if is_done(r))
+
+    # Milestones: Skeleton (first testable version) → MVP → released.
+    def sl(r):
+        return r.get("Slice", "").strip().lower()
+
+    skel = [r for r in rows if sl(r) == "skeleton"]
+    mvp = [r for r in rows if sl(r) in ("skeleton", "mvp")]
+    released = bool(parse_table(lines, r"^##\s+Releases\b"))
+    parts = []
+    if skel:
+        s_done = sum(1 for r in skel if is_done(r))
+        parts.append("Skeleton ✓" if s_done == len(skel) else f"Skeleton {s_done}/{len(skel)}")
+    if released:
+        parts.append("MVP released")
+    elif mvp:
+        m_done = sum(1 for r in mvp if is_done(r))
+        parts.append("MVP ✓ (not released)" if m_done == len(mvp) else f"MVP {m_done}/{len(mvp)}")
+    milestones = (" · " + " · ".join(parts)) if parts else ""
+
+    print(f"Progress: Iteration {iteration} · {current_epic} · {done}/{total} epics done{milestones}")
 
 
 if __name__ == "__main__":
