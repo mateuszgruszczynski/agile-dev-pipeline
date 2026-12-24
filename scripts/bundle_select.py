@@ -13,6 +13,13 @@ a forced epic list ($ARGUMENTS), then act on the JSON result.
 Usage:
   python3 bundle_select.py --state .project-artifacts/state.md --budget 9.0
   python3 bundle_select.py --state .project-artifacts/state.md --budget 9.0 --force EP-3,EP-7
+  python3 bundle_select.py --state .project-artifacts/state.md --budget 9.0 --assume-done EP-3,EP-7
+
+--assume-done is for look-ahead (iterate.md): it predicts the NEXT bundle while the
+current one is still being built, by treating the named epics as DONE. A
+`needs-findings-from` dependency on one of them still blocks — a spike's findings
+only exist once it is really DONE — so look-ahead never prepares a spec that
+depends on evidence that isn't in yet.
 """
 import argparse
 import json
@@ -87,6 +94,8 @@ def main():
     ap.add_argument("--state", required=True)
     ap.add_argument("--budget", required=True, type=float)
     ap.add_argument("--force", default=None, help="comma/plus-separated epic IDs or names from $ARGUMENTS")
+    ap.add_argument("--assume-done", default=None,
+                    help="comma/plus-separated epic IDs to treat as DONE (look-ahead: predict the next bundle)")
     args = ap.parse_args()
 
     rows, releases = load_state(args.state)
@@ -120,11 +129,27 @@ def main():
 
     mvp_released = len(releases) > 0
 
+    assumed_done = []
+    if args.assume_done:
+        for tok in (t.strip() for t in re.split(r"[,+]", args.assume_done)):
+            if not tok:
+                continue
+            if tok in epics:
+                epics[tok]["real_status"] = epics[tok]["status"]
+                epics[tok]["status"] = "DONE"
+                assumed_done.append(tok)
+            else:
+                errors.append(f"--assume-done: unknown epic ID '{tok}' — ignored")
+
     def is_done(eid):
         return eid in epics and epics[eid]["status"] == "DONE"
 
+    def findings_in(eid):
+        # assumed-DONE doesn't produce findings: only a really finished spike does
+        return eid in epics and epics[eid].get("real_status", epics[eid]["status"]) == "DONE"
+
     def needs_findings_blocked(e):
-        return any(not is_done(t) for t in e["needs_findings_from"])
+        return any(not findings_in(t) for t in e["needs_findings_from"])
 
     # --- forced path ($ARGUMENTS) ---
     if args.force:
@@ -301,6 +326,7 @@ def main():
         "excluded_pre_skeleton": excluded_pre_skeleton,
         "excluded_needs_findings_from": excluded_needs_findings,
         "mvp_released": mvp_released,
+        "assumed_done": assumed_done,
         "warnings": warnings,
         "errors": errors,
     }))

@@ -45,7 +45,8 @@ Generate documentation as part of the iteration that produces the thing being do
 Documentation tasks appear in the task list like any other task, with a role owner and a done condition.
 
 **Guidelines:**
-- Order tasks to enable parallel work where possible
+- **Streams and waves, so the build can run in parallel.** Group tasks into **streams**: each stream owns its new files and one agent can build it. Order the tasks in **waves** by dependency: a task's wave comes after every task it needs. List the files more than one stream must touch, and the order of their edits. A single stream is fine when the work is one chain. Development builds the streams in parallel, wave by wave ([development.md](development.md), *Parallel build*).
+- No time estimates in the plan — no hours, working days or calendar days (see [refinement.md](refinement.md), *No time estimates*).
 - Flag tasks that block others clearly
 - Each DEV task's tests follow the Test Plan's risk-based selection ([test-plan.md](test-plan.md)) — in-process tests where a scenario is tagged at an in-process level, plus a Verification-owned scenario (QA) where the behaviour is observable out-of-process. A task with only trivial glue gets no test of its own.
 - Infrastructure and security tasks should not be deferred to the end

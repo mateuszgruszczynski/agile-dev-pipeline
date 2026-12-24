@@ -8,6 +8,8 @@
 
 > **For SPIKE epics (see [backlog.md](backlog.md)) where the evidence requires the user's own login or account:** skip automated Verification for that piece of evidence specifically — it can't be run unattended. Record it as manual evidence instead: what was checked, by whom, when, and the result tag (`works` / `works with limits` / `does not work` / `unverified` / `unresolved`). This is narrower than `test_coverage = none` — it applies to the one piece of evidence that genuinely needs the user present, not the whole epic.
 
+> **Checks that need the user are not requested mid-run** (`semi-automatic` / `ai-driven`) — a physical device, a hands-on play-test, their own login, a visual judgement only they can make. Run everything that doesn't need them, and queue each check in the Verification section of `i3-outcome.md` under **Waiting for you**: what to do, roughly how long it takes, and what to report back. Integration presents the queue at the end of the iteration, in one sitting (see [iterate.md](../commands/iterate.md), Integration checkpoint). Under `user-driven`, ask when the check is reached.
+
 ---
 
 ## Inputs

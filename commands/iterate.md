@@ -15,7 +15,7 @@ Iteration phase runner. Runs the iteration loop forward through every phase unti
 **Progress visibility for anything long-running** (a background shell, a subagent, a test run) — four rules, apply throughout every phase below:
 1. Never chain a fast step and a slow step in one shell command (`git add ... && npm run verify`) — run them as separate commands, so the process list shows the real one instead of looking hung on the fast part.
 2. For any task expected to take more than a couple of minutes, write a one-line current-state header to a log file: phase, N of M done, started at, expected duration.
-3. When delegating to a subagent for work that will take a while, tell it to state its expected duration up front and append interim status rather than going silent until it finishes.
+3. When delegating to a subagent for work that will take a while, tell it to state its expected duration up front and append interim status rather than going silent until it finishes. "Expected duration" here always means the agent's own run time, in minutes — a progress signal for the user, never content. It is not written into specs, plans or outcomes, and no one estimates human effort (hours, working days, calendar days) anywhere in the pipeline.
 4. At the end of any task, explicitly check for and stop any process it started (a mock server, a browser instance) — don't leave one running unnoticed.
 
 ---
@@ -59,7 +59,7 @@ python3 ${CLAUDE_PLUGIN_ROOT}/scripts/bundle_select.py --state .project-artifact
 
 If `$ARGUMENTS` is provided, pass `--force "<epic ids or names, comma/plus-separated>"` instead of `--budget` logic changing — the script validates the forced set itself (every named epic must be `TODO` and unblocked, deps satisfied by `DONE` or by another epic in the same forced set) and refuses with a clear reason if not. A forced, successful result always has `unambiguous: true` and skips straight to step 7 below — the user naming the epic by name *is* the explicit confirmation the ambiguity gate exists to require.
 
-The script's JSON result gives you everything step 5 below needs: `bundle` (id/name/size/points/priority per epic), `total_points`, `unambiguous`, `reason` (when ambiguous: a lone oversized epic, or a tie at the same slice/priority/size for the last slot), plus `excluded_deferred_pre_mvp` and `excluded_needs_findings_from` for epics it deliberately left out. The algorithm the script implements — unblocked-pool filtering, the Deferred-pre-MVP gate, slice-then-priority-then-size ordering, the Skeleton-first gate (while any `Skeleton` epic is open, only Skeleton epics are scheduled — a smaller-than-budget iteration is intended, it brings the first testable version forward; `excluded_pre_skeleton` lists what waited; the gate lifts itself with a `warnings` entry if every open Skeleton epic is blocked), the closer-to-budget greedy walk, the chain re-check, the `needs-findings-from` hard barrier (see [backlog.md](../pipeline/backlog.md)) — is documented in the script's own docstring; this file doesn't duplicate it twice. If the script's behavior and this paragraph ever disagree, the script is buggy — fix it, don't route around it by hand-deriving the bundle instead.
+The script's JSON result gives you everything step 5 below needs: `bundle` (id/name/size/points/priority per epic), `total_points`, `unambiguous`, `reason` (when ambiguous: a lone oversized epic, or a tie at the same slice/priority/size for the last slot), plus `excluded_deferred_pre_mvp` and `excluded_needs_findings_from` for epics it deliberately left out, and `assumed_done` when called with `--assume-done` (look-ahead, Step 3). The algorithm the script implements — unblocked-pool filtering, the Deferred-pre-MVP gate, slice-then-priority-then-size ordering, the Skeleton-first gate (while any `Skeleton` epic is open, only Skeleton epics are scheduled — a smaller-than-budget iteration is intended, it brings the first testable version forward; `excluded_pre_skeleton` lists what waited; the gate lifts itself with a `warnings` entry if every open Skeleton epic is blocked), the closer-to-budget greedy walk, the chain re-check, the `needs-findings-from` hard barrier (see [backlog.md](../pipeline/backlog.md)) — is documented in the script's own docstring; this file doesn't duplicate it twice. If the script's behavior and this paragraph ever disagree, the script is buggy — fix it, don't route around it by hand-deriving the bundle instead.
 
 5. **Present the bundle, and decide whether to pause** (per the `autonomy` policy):
 
@@ -74,7 +74,7 @@ The script's JSON result gives you everything step 5 below needs: `bundle` (id/n
    - `user-driven` → always append `Proceed? (yes / edit <add EP-x | remove EP-y> / no)` and wait.
 
 6. **edit** branch (only reachable when the question was asked): parse the user's add/remove instructions as a new `--force` list and re-run the script; re-present. Loop until user replies yes or no.
-7. **yes** branch: set `current_epic` in `state.md` to a comma-separated list of epic names from the bundle. Mark each bundled epic as `IN_PROGRESS` in the Backlog table. Set `current_phase: Refinement`. Iteration directory slug derives from the first (highest-priority) epic: `iterations/<NNN>-<first-epic-slug>/`. Proceed to Step 3.
+7. **yes** branch: set `current_epic` in `state.md` to a comma-separated list of epic names from the bundle. Mark each bundled epic as `IN_PROGRESS` in the Backlog table. Set `current_phase: Refinement`. Iteration directory slug derives from the first (highest-priority) epic: `iterations/<NNN>-<first-epic-slug>/`. If `iterations/next/` holds a look-ahead preparation for exactly this bundle (see *Look-ahead* in Step 3), move it there and start Refinement at its Question flow step 2. Proceed to Step 3.
 
 8. **no / empty backlog:**
    - Empty, or the script reports no eligible candidates: report `Backlog is empty — pipeline complete.` Stop.
@@ -132,11 +132,16 @@ This is separate from `pipeline-feedback.md` (user-authored — the user appends
 
 **Load:** `${CLAUDE_PLUGIN_ROOT}/pipeline/refinement.md`; epic detail block from `state.md` or `f3-backlog.md`.
 
-**Do:** Interactive Q&A on behaviour, then surface and confirm the **design decisions** (how it will be built, including which external services are mockable vs. need real keys) — see refinement.md. This is the iteration's single engagement point. Delegate spec drafting to a subagent. Review the result.
+**Do:** Follow refinement.md's **Question flow**. Prepare first and ask nothing yet: read what's needed, delegate the draft (every open point written as a `[proposed]` answer), surface the **design decisions** (how it will be built, including which external services are mockable vs. need real keys), run the spec critic. Then ask every question in one back-to-back batch — up to 4 per `AskUserQuestion` call, no work between calls — plus one follow-up round if answers opened new questions, then apply the answers. This is the iteration's single engagement point: one sitting for the user.
 
 **Save:** `.project-artifacts/iterations/<NNN>-<slug>/i1-spec.md` (spec + ACs + Design Decisions section)
 
-**⛳ CHECKPOINT:** Present spec, ACs, and Design Decisions; wait for APPROVE. Approving locks both what and how.
+**⛳ CHECKPOINT:** Approving locks both what and how. Under `semi-automatic` the batch's last question lets the user choose, every time: **A** — approve in advance (answers applied, continue to Decomposition without re-presenting) or **B** — present the updated spec, ACs, and Design Decisions and wait for APPROVE. `user-driven`: always B. `ai-driven`: auto-continue. Details in refinement.md's checkpoint.
+
+**Look-ahead — prepare the next iteration's questions while this one builds.** As soon as the Refinement checkpoint passes, prepare the *next* iteration's batch in the background, so the next sitting never starts with a wait:
+1. Predict the next bundle: `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/bundle_select.py --state .project-artifacts/state.md --budget <budget> --assume-done "<this iteration's epic IDs>"`. Skip look-ahead when the bundle is empty or `unambiguous: false`, or under `user-driven` (its next bundle waits for the user's confirmation). Epics waiting on this iteration's spike findings are left out by the script itself.
+2. Run refinement.md's Question flow step 1 for that bundle with background subagents — drafter(s), then the critic — writing into `.project-artifacts/iterations/next/`: the `i1-spec.md` draft and `i1-questions.md`, whose first line is `Prepared for: <epic IDs> — during iteration <N>`. The drafter reads this iteration's `i1-spec.md` and `i2-plan.md` for what the current build will add; it never edits this iteration's files or code. This iteration's work always goes first — look-ahead never delays it. Its hand-backs are internal: save the result, don't relay it, and never let one interrupt a question batch.
+3. When the next iteration starts (Step 2, step 7), use `next/` only if its `Prepared for` line matches the selected bundle exactly and `i1-questions.md` is complete. First check what changed since it was prepared: answers given at this iteration's end (Integration checkpoint, feedback point), backlog or foundation edits touching these epics, and this iteration's **Decisions made during the build** or spec revisions the draft relies on. Redo preparation only for the affected parts, telling the user it takes a few minutes. No match, or incomplete: prepare normally (`next/` is replaced the next time look-ahead runs).
 
 ---
 
@@ -171,7 +176,8 @@ This is separate from `pipeline-feedback.md` (user-authored — the user appends
 5. Commit small and often — do not bundle the iteration into a single commit.
 6. Security rules: env vars only, `.env.example`, `.gitignore`.
 7. Apply self-review checklist (development.md).
-8. Use subagents for independent parallel tasks.
+8. Build the plan's streams in parallel, wave by wave: one subagent per stream in its own worktree, merged and fully tested at each wave's end (development.md, *Parallel build*). One agent only for a single stream or a single dependency chain.
+9. Under `semi-automatic` / `ai-driven`, don't stop to ask the user — record **Decisions made during the build** in `i3-outcome.md` instead (see development.md for the few that may wait for them).
 
 **No checkpoint.**
 
@@ -191,7 +197,7 @@ This is separate from `pipeline-feedback.md` (user-authored — the user appends
 5. Confirm AC coverage. Each AC has ≥1 Verification scenario unless it has no out-of-process observable.
 6. Subagents in parallel for independent scenarios.
 
-**No checkpoint.** Quality is enforced by the tests.
+**No checkpoint.** Quality is enforced by the tests. Checks that need the user are queued under **Waiting for you**, not asked mid-run (verification.md).
 
 **Save:** Verification section appended to `i3-outcome.md`.
 
@@ -213,8 +219,15 @@ This is separate from `pipeline-feedback.md` (user-authored — the user appends
 **Save:** Integration section appended to `i3-outcome.md`.
 
 **Checkpoint — conditional:**
-- Auto-continue when all of: build green, every non-quarantined Verification scenario passed, every AC covered.
+- Auto-continue when all of: build green, every non-quarantined Verification scenario passed, every AC covered, and nothing is **Waiting for you**.
 - Otherwise ⛳ CHECKPOINT: present `i3-outcome.md`. User chooses APPROVE (accept), REJECT (loop back — see *Mid-iteration recovery*), or release boundary.
+- **The end-of-iteration sitting.** When the checkpoint stops, everything for the user comes back to back, in this order:
+  1. the **Waiting for you** checks — what to do and what to report back; when the agent has to run something after the user's step (device tests once the phone is connected), it says how long that takes;
+  2. the **Decisions made during the build** — `Keep all` / `Change some`; a change becomes a FIX epic or a Tier 1 loop-back;
+  3. the APPROVE question;
+  4. the feedback point below, if it fired;
+  5. the next iteration's batch, when look-ahead prepared it. Only the mechanical close (Step 4) runs between this and the previous item — say it takes about a minute.
+- When the checkpoint auto-continues, the decisions are still confirmed: the next Refinement batch opens with them (refinement.md, batch item 1).
 
 **Release boundary:** if APPROVE *and* this iteration is a release boundary (all `Skeleton` + `MVP` epics DONE and no release yet, or a user-declared milestone), run the feedback point below first if it fired, then stop and say `Integration approved. Release boundary — run /agile-dev:release before continuing.`
 
@@ -282,7 +295,7 @@ After Integration APPROVE (and iteration-boundary question):
    ```
    For a single-epic iteration the bullet list collapses to one bullet without the `EP-x` prefix.
 
-3. Report: `Iteration <NNN> complete. <N> epic(s) done: <epic-list>.` Show remaining backlog.
+3. Report: `Iteration <NNN> complete. <N> epic(s) done: <epic-list>.` Show remaining backlog. If the spec was approved in advance (Refinement option A), add `Spec approved in advance — final version: iterations/<NNN>-<slug>/i1-spec.md`. If the build made decisions without the user, add `Decisions made during the build: <n> — see i3-outcome.md (confirmed at your next sitting)`.
 
 4. **Branch based on state:**
    - Iteration-boundary changes flagged a Vision / Architecture / Backlog action that requires foundation work → stop. Say `Foundation change needed — run /agile-dev:revise <phase> before the next iteration.`

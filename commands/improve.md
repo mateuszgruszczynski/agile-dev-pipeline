@@ -218,6 +218,7 @@ Do **not** run iteration phases in this session. Each phase runs in its own sess
   iterations/
     001-<epic-slug>/                  ← split iterations use 001-A-<slug> / 001-B-<slug>
       i1-spec.md                      ← Refinement
+      i1-questions.md                 ← Refinement's question batch + answers
       i2-plan.md                      ← Decomposition + Test Plan (tasks + BDD scenarios)
       i3-outcome.md                   ← Development + Verification + Integration results
   releases/

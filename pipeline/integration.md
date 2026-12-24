@@ -41,6 +41,8 @@
 
    *Non-UI apps:* invoke the primary interface (HTTP endpoint, CLI command, message publish) end-to-end and observe output as an operator.
 
+   When a smoke step needs the user (a device, a GUI on the host, their login), add it to **Waiting for you** (see [verification.md](verification.md)) instead of stopping mid-run.
+
    **Keep the smoke brief.** Verification already proved the scenarios. One or two touchpoints to confirm "assembled app runs, front door works". Long `curl` / click-through sequences here usually mean Verification missed a scenario — record it in the Test Plan for next iteration; do not silently retest in chat.
 
 6. **Confirm Verification results** from the Verification section of `i3-outcome.md`:
@@ -61,7 +63,7 @@
      - `test_coverage = risk-based` → re-run the Verification scenarios tagged `anchor` on journey steps plus every `high-cost` and `unreadable` scenario against the running packaged artifact — the ones packaging can actually break (config, wiring, environment).
      - `test_coverage = minimal` → pick one System-integration or E2E scenario from `i3-outcome.md`, re-run it against the running packaged artifact.
      - `test_coverage = none` → health check only: start the artifact (`docker run` / execute the binary / `java -jar`), confirm no crash within 10 seconds, send one minimal request if the app accepts one, kill it.
-   - **Hybrid mode (native GUI app)**: the binary was built inside the container but must run on the host. After Integration places it in `dist/<NNN>-<slug>/` (visible to host via the workspace bind mount), instruct the user to launch it on the host as the smoke step — Claude cannot drive a GUI on the host. Record the user's smoke result in `i3-outcome.md`.
+   - **Hybrid mode (native GUI app)**: the binary was built inside the container but must run on the host. After Integration places it in `dist/<NNN>-<slug>/` (visible to host via the workspace bind mount), the user launches it on the host as the smoke step — Claude cannot drive a GUI on the host. Queue it under **Waiting for you** rather than stopping here; record the user's smoke result in `i3-outcome.md` once they've done it.
    - Record in `i3-outcome.md`:
      - Artifact location(s) — relative paths under `dist/<NNN>-<slug>/`.
      - Architecture(s) covered + any platforms deferred.

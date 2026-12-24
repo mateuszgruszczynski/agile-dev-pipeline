@@ -55,7 +55,7 @@ You:    /agile-dev:iterate
 Claude: [picks the first epic, runs Refinement → Decomposition + Plan → Development → Verification → Integration]
 ```
 
-Claude stops for your approval where it matters most — the **Refinement** checkpoint, where the spec, acceptance criteria, and design decisions are settled together. After that, the iteration runs to a verified, demoable result without further prompts (under the default autonomy). Permissions for routine dev tools are auto-approved by the plugin's hooks, so you're not asked to approve every build or test command. On Claude Code v2.1.287+, a bundled mod reinforces this under auto mode's classifier as well as the older prompt-based flow; on earlier versions the same approvals still work, just via the shell-script hook alone.
+Claude stops for your approval where it matters most — the **Refinement** checkpoint, where the spec, acceptance criteria, and design decisions are settled together. Claude drafts the spec first and then asks everything it needs in one back-to-back batch, so you answer in one sitting; the last question lets you approve in advance (and leave while it builds) or see the updated spec first. After that, the iteration runs to a verified, demoable result without further prompts (under the default autonomy): decisions the build has to make on its own are logged and shown to you at the end, checks that need you (a device, a play-test) wait for the end of the iteration, and the next iteration's questions are prepared while this one builds — so one sitting both reviews this iteration and starts the next. Permissions for routine dev tools are auto-approved by the plugin's hooks, so you're not asked to approve every build or test command. On Claude Code v2.1.287+, a bundled mod reinforces this under auto mode's classifier as well as the older prompt-based flow; on earlier versions the same approvals still work, just via the shell-script hook alone.
 
 The transcript above shows "Reply APPROVE" for simplicity, but every checkpoint actually presents **Approve** / **Request changes** as clickable options (via Claude Code's `AskUserQuestion` tool), with a free-text option for describing exactly what to change — typing APPROVE still works too, and is the automatic fallback if clickable options aren't available in your session.
 
@@ -104,7 +104,7 @@ Vision → Architecture → Backlog            Refinement → Decomposition + Pl
 
 | Phase | What it produces | Checkpoint? |
 |---|---|---|
-| **Refinement** | Spec + Acceptance Criteria + **design decisions** (how it's built) for this epic | **Yes — the one engagement point** |
+| **Refinement** | Spec + Acceptance Criteria + **design decisions** (how it's built) for this epic | **Yes — the one engagement point: one batch of questions, then approve in advance or after review** |
 | **Decomposition + Plan** | Task breakdown by role (DEV / QA / DEVOPS / SRE / SECURITY / DESIGN / DATA) + BDD scenarios per AC, each tagged with level + type | Auto-skip when straightforward |
 | **Development** | Code + **in-process** tests (Unit, Component) | None |
 | **Verification** | **Out-of-process** tests (System-integration, E2E) run against the running application | None |
@@ -296,6 +296,7 @@ After the pipeline has run for a while, your project will contain a `.project-ar
   iterations/
     001-<epic-name>/              ← split iterations use 001-A / 001-B
       i1-spec.md                  ← spec, acceptance criteria, and design decisions
+      i1-questions.md             ← Refinement's prepared question batch and your answers
       i2-plan.md                  ← task breakdown by role + BDD test scenarios
       i3-outcome.md               ← development + verification + integration results
   changes/

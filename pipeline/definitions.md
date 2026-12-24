@@ -37,6 +37,7 @@ If DoR fails, fix the backlog block before continuing — do not paper over it i
 - Stated as an observable outcome — what the user sees or what the system makes available, not what function ran or what record was inserted
 - Specific and unambiguous — two readers would agree whether it passed or failed on a given run
 - Written in domain language — no class names, HTTP status codes, SQL, or table names
+- Written in plain wording — one condition per sentence, at most 20 words, active voice, glossary terms (see [refinement.md](refinement.md), *Plain wording*)
 - Has at least one BDD scenario that can be written for it without technical jargon
 - Edge cases and failure modes for the AC are either covered by additional scenarios or explicitly listed as out of scope
 
@@ -115,9 +116,9 @@ If DoD fails, fix it before approving Integration. Do not defer DoD failures to 
   | Completion signals | Every AC / success criterion is testable (DoT) |
   | Placeholders | No `TBD`, `TODO`, "etc.", or vague quantifiers left in requirements |
 
-  Every **Partial** or **Missing** becomes an **open question**, written in plain language and ranked by **impact × uncertainty** (high / medium / low each). **There is no cap on the number of questions** — the pipeline is spec-first and every real gap is resolved with the user, never silently defaulted. The orchestrator asks them before the checkpoint, highest-ranked first: high- and medium-impact questions one at a time (the usual one-question-per-message rule); low-impact ones may be grouped into a single message as **Intended approach** defaults the user confirms or overrides — each still listed individually. When answers change the draft materially, re-run the critic on the changed parts until it reports no remaining high-impact gap.
+  Every **Partial** or **Missing** becomes an **open question**, written in plain language and ranked by **impact × uncertainty** (high / medium / low each). **There is no cap on the number of questions** — the pipeline is spec-first and every real gap is resolved with the user, never silently defaulted. The orchestrator asks them before the checkpoint, highest-ranked first — in foundation phases one at a time (the usual one-question-per-message rule), in Refinement inside its single prepared batch (see [refinement.md](refinement.md), *Question flow*); low-impact ones may be grouped into one question as **Intended approach** defaults the user confirms or overrides — each still listed individually. When answers change the draft materially, re-run the critic on the changed parts until it reports no remaining high-impact gap.
 - The orchestrator still reviews the critic's list against the actual conversation before presenting anything — a second check on top of the critic's independence, not a replacement for it.
-- At the checkpoint, the list is presented **separately and first**, before the main artifact — short, bolded, one line per item. It is never folded into the body of the spec/vision/architecture doc, where it's easy to miss in a long document.
+- At the checkpoint, the list is presented **separately and first**, before the main artifact — short, bolded, one line per item. (In Refinement it is the first question of the batch instead — see [refinement.md](refinement.md).) It is never folded into the body of the spec/vision/architecture doc, where it's easy to miss in a long document.
 - Each item needs an explicit confirm or strike from the user — not a blanket APPROVE of the whole checkpoint. An item the user strikes is removed from the artifact before it's saved. An item they confirm becomes a stated requirement going forward; it does not need to be re-flagged on a later pass.
 
 **Where this is enforced:**

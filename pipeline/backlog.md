@@ -24,7 +24,7 @@
 
 **T-shirt sizes and point values** (used by the iteration bundler):
 
-| Size | Points | Rough effort |
+| Size | Points | Rough scope |
 |---|---|---|
 | XS | 1.0 | Quick fix / one-file tweak |
 | S | 1.7 | Small focused change |
@@ -33,10 +33,10 @@
 | XL | 9.0 | Large feature, default iteration target |
 | XXL | 15.6 | Should usually be split before scheduling |
 
-Points scale as `sqrt(3)^n` so each step is ~1.73× the previous — closer than doubling, allowing finer iteration packing. The iteration bundler ([iterate.md](../commands/iterate.md) Step 2) sums epic points and picks a combination as close as possible to the iteration budget (default = XL = 9 points), respecting priority order and dependencies.
+Sizes are relative scope for packing iterations — not hours or days, and never converted into a time estimate. Points scale as `sqrt(3)^n` so each step is ~1.73× the previous — closer than doubling, allowing finer iteration packing. The iteration bundler ([iterate.md](../commands/iterate.md) Step 2) sums epic points and picks a combination as close as possible to the iteration budget (default = XL = 9 points), respecting priority order and dependencies.
 
-**SPIKE epics — a time-boxed investigation, not working code.** Use type `SPIKE` for an epic whose product is evidence and a decision, not a shippable feature: an unknown external system, an unclear data format, a feasibility question `/agile-dev:research` didn't cover upfront. A SPIKE epic differs from the others in several ways, carried through the rest of the pipeline:
-- **Time-boxed scope** — state the box explicitly in the description (e.g. "half a day"), not just a size estimate.
+**SPIKE epics — a boxed investigation, not working code.** Use type `SPIKE` for an epic whose product is evidence and a decision, not a shippable feature: an unknown external system, an unclear data format, a feasibility question `/agile-dev:research` didn't cover upfront. A SPIKE epic differs from the others in several ways, carried through the rest of the pipeline:
+- **Boxed scope** — state the box explicitly in the description as a stopping rule — what gets tried and when to stop (e.g. "probe two candidate APIs, one call each; stop at the first that answers the question") — not as hours or days, and not just a size.
 - **ACs phrased as questions answered with evidence**, not behaviour: "Does the API expose historical data, and under what tier?" rather than "the API returns historical data."
 - **Result vocabulary beyond pass/fail**: `works`, `works with limits`, `does not work`, `unverified`, `unresolved` are all legitimate outcomes — see the Definition of Done adaptation in [definitions.md](definitions.md).
 - **Deliverable is a findings document**, not code, with a mandatory **foundation impact** section: does this spike's result require revising Vision, Architecture, or the Backlog itself? State explicitly, even if the answer is "no impact." Integration surfaces this section automatically — see [integration.md](integration.md).

@@ -30,9 +30,21 @@
 
 *Existing codebases:* run the existing in-process suite first to establish a green baseline. Pre-existing failures become FIX epics, not silent inheritance. Match existing style unless the epic calls for a change.
 
-**If implementation surfaces a genuine ambiguity the spec and design decisions don't resolve**, ask the user using [refinement.md](refinement.md)'s **Decision needed** / **Intended approach** template — the same rich format (topic, options with tradeoffs, or the intended approach and why) used for Refinement's own design decisions — not a short title and a one-line summary. A terse ad hoc question is exactly what forces the user to ask for elaboration before they can answer it at all.
+**If implementation surfaces a genuine ambiguity the spec and design decisions don't resolve:**
+- `semi-automatic` / `ai-driven` → **don't ask — the user is likely away while the build runs.** Pick the option most consistent with the spec, the design decisions, and Vision; between equals, the smaller and more easily reversed one. Record it in the Development section of `i3-outcome.md` under **Decisions made during the build** — one line each: topic → choice, why, how to reverse it — and keep going. The user confirms or changes them at the next sitting ([iterate.md](../commands/iterate.md), Integration checkpoint).
+- Only a decision that would change agreed scope, contradict an AC, be irreversible (data loss, a destructive migration), or cost money may wait for the user. Even then, finish every task it doesn't block first, then ask once.
+- `user-driven` → ask right away.
 
-**Subagents** for independent parallel implementation work (different modules, no shared state). Apply the self-review checklist to subagent output the same as your own.
+Whenever you do ask, use [refinement.md](refinement.md)'s **Decision needed** / **Intended approach** template, worded per its **Plain wording** rules — the same rich format (topic, options with tradeoffs, or the intended approach and why) used for Refinement's own design decisions — not a short title and a one-line summary. A terse ad hoc question is exactly what forces the user to ask for elaboration before they can answer it at all.
+
+**Parallel build — use the plan's streams.** When `i2-plan.md` defines more than one stream, build them in parallel by default:
+- For each wave, run one subagent per stream that has tasks in that wave, each in its own git worktree outside the repository (see below). Give each subagent only its stream's tasks and the spec sections they cite.
+- While working, each subagent runs only its own stream's tests. The full suite runs once per wave, after the merge.
+- At the end of a wave, merge the streams in the plan's order for shared files, run the full in-process suite, and fix any conflict or failure before the next wave starts. Check each stream's result before merging it (*Verify before claiming done*, above).
+- One agent builds everything only when the plan has a single stream, or the remaining work is one dependency chain.
+- **Tests that write to one shared per-user location collide across worktrees**: Godot's `user://` folder (the same for every copy of a project), an app-support folder, a fixed temp path, or a fixed port. Run those tests only at merge points, or give each worktree its own location.
+
+Apply the self-review checklist to subagent output the same as your own.
 
 **Git worktrees for parallel tracks, if used, stay outside the repository.** A worktree created under a path the project's own tests scan (e.g. inside `.claude/` or anywhere under the repo root) can make repo-wide static checks see the worktree's second copy of the source and false-fail every commit until it's removed. If a parallel track also needs its own commit-time test gate (the fast per-commit tests run on the whole working tree, which blocks other parallel tracks touching the same language — see `hooks/permission-gate.sh`), isolating that track in its own worktree is the practical workaround; just keep the worktree itself outside any path the project's own static/regression tests walk.
 

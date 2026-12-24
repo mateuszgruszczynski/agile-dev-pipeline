@@ -130,11 +130,11 @@ Run phases forward in one session. After each phase completes, advance `current_
 
 **Load:** `${CLAUDE_PLUGIN_ROOT}/pipeline/refinement.md`.
 
-**Do:** Tight scope: one change, not a roadmap. Interactive Q&A on what changes (before vs after), out-of-scope, edge cases, backwards compatibility. Delegate spec drafting to a subagent.
+**Do:** Tight scope: one change, not a roadmap. Follow refinement.md's **Question flow**: prepare first — draft what changes (before vs after), out-of-scope, edge cases, backwards compatibility, with every open point as a `[proposed]` answer — then ask everything in one back-to-back batch. Delegate spec drafting to a subagent.
 
 **Save:** `.project-artifacts/changes/<slug>/spec.md`
 
-**⛳ CHECKPOINT:** Present spec; wait for APPROVE.
+**⛳ CHECKPOINT:** As refinement.md's checkpoint — under `semi-automatic` the user picks **A** (approve in advance) or **B** (present the spec, wait for APPROVE) in the batch; `user-driven` always B; `ai-driven` auto-continues.
 
 ---
 
