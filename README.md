@@ -4,6 +4,8 @@ A structured, agile-inspired development pipeline for Claude Code, packaged as a
 
 Inspired by Scrum, Kanban, the V-model, and lean practices. Works for any app type: CLI tools, web apps, desktop apps, mobile apps, backend services, distributed systems.
 
+**Built for Claude Code, on purpose.** The pipeline relies on Claude Code's slash commands, subagents, clickable questions, hooks, and mods, so it does not run in other coding assistants. That is a deliberate choice: it uses those features fully instead of the lowest common denominator across tools.
+
 ---
 
 ## How it works
@@ -21,8 +23,9 @@ All outputs (vision, architecture, backlog, specs, test scenarios, iteration out
 | `/agile-dev:start` | Building something new from scratch |
 | `/agile-dev:improve` | Improving or extending an existing codebase |
 | `/agile-dev:change` | A single bounded change (feature, refactor, bug fix) without full foundation phases |
+| `/agile-dev:tweak` | A small change with no spec (a value, a text, a layout nudge, a one-line fix): tests, commit, changelog line |
 
-Modes `start` and `improve` share the same iteration loop once the foundation is established. Mode `change` is a lightweight path for one-off work.
+Modes `start` and `improve` share the same iteration loop once the foundation is established. Mode `change` is a lightweight path for one-off work, and `tweak` is lighter still. For a small, clear new project, `/agile-dev:start --lite <idea>` runs a shorter foundation: a short Vision, then Architecture and Backlog approved together.
 
 Closed a session and not sure what to type next? Run `/agile-dev:resume` — it takes no arguments, reads where the project actually left off (Foundation, iteration, or a paused standalone change), and continues from there. It's a pure dispatcher to whichever of the above already owns that state, so it's always safe to run and never starts anything new.
 
@@ -129,6 +132,26 @@ Design and behaviour are settled together at the **Refinement** checkpoint, so t
 > - **Out-of-process tests:** drive the real running application from outside — over HTTP, message queues, the UI, a CLI, etc. Slower, but prove the deployed app actually works (System-integration, E2E).
 > - **Level** vs **type:** every test scenario carries both. Level = scope (Unit / Component / Contract / System-integration / E2E). Type = interface (UI / API / Protocol / CLI / File-batch). A backend service can have E2E tests entirely over HTTP — E2E does **not** imply UI.
 
+### Quality gates
+
+Every gate below is required, not optional. The reviewers are separate agents from the ones that wrote the spec or the code.
+
+| Gate | When | What it checks |
+|---|---|---|
+| **Definition of Ready** | Before Refinement | The epic's backlog block is complete enough to spec |
+| **Spec critic** (independent agent) | Every spec, and Vision / Architecture / Backlog | Gaps, ambiguity, and scope nobody asked for. Every gap becomes a question for you |
+| **Scope Fidelity** | At every approval | Everything added beyond what you asked is listed; you keep or strike each item |
+| **Testability** | Every acceptance criterion | Observable, testable, in plain wording |
+| **Risk-based tests** | Plan, Development, Verification | Every test has a stated reason; in-process tests plus tests against the running app |
+| **Independent code review** (separate agent) | End of Development | A blind pass on the code alone (purpose, standards), then a pass against the approved spec and acceptance criteria (spec fit, scope creep, missing or wasted tests) |
+| **Verify before done** | Development | The orchestrator reads the diff and runs the tests itself — an agent's "done, tests pass" is not evidence |
+| **Integration** | End of every iteration | Production build, app starts, the core journey works, the packaged artifact is smoke-tested |
+| **Definition of Done** | Before an iteration closes | All of the above hold |
+
+### Parallel build in isolated worktrees
+
+The plan splits an iteration's work into **streams** (each owns its files) and **waves** (dependency order). Development runs one agent per stream for each wave, each in its own git worktree outside the repository, so parallel agents never edit the same working copy. While working, each agent runs only its own stream's tests. At the end of a wave, the streams are merged in the planned order and the full suite runs before the next wave starts. A plan with a single stream, or one long dependency chain, is built by one agent.
+
 ---
 
 ## Prerequisites
@@ -190,9 +213,26 @@ Updates handle file removals cleanly — orphaned files from older versions are 
 
 ### After install — no extra permission setup needed
 
-Nothing to configure. The plugin ships its own PreToolUse hooks (`hooks/permission-gate.sh`, `hooks/write-guard.sh`) that auto-approve recognised dev tools and in-project writes with no prompt, on every version of Claude Code. On v2.1.287+, a bundled mod (`hooks/register.js`) reinforces the same approvals under auto mode's background classifier. You don't add anything to `~/.claude/settings.json` yourself, and the Environment phase deliberately does not generate a project-level permission allowlist — it would just duplicate what the hooks already do.
+Nothing to configure. The plugin ships its own PreToolUse hooks (`hooks/permission-gate.sh`, `hooks/write-guard.sh`) that auto-approve recognised dev tools and in-project writes with no prompt, on every version of Claude Code. On v2.1.287+, a bundled mod (`hooks/register.js`) reinforces the same approvals under auto mode's background classifier. You don't add anything to `~/.claude/settings.json` yourself. The Environment phase does not generate an allowlist for common tools, which would only duplicate the hooks. For the project's own tools that the hooks don't know (Godot, `adb`, …), it asks once whether to add Claude Code allow rules for them to the project's `.claude/settings.local.json`.
 
-**Heads-up: occasional prompts can still appear.** A genuinely unrecognised command (one the hooks don't match) falls through to the normal permission flow and prompts once — that's expected, not a bug. Approving it is harmless; if a routine command keeps prompting, the fix is adding it to the plugin's `hooks/guards.json` allow list, not a per-project settings change. See the FAQ for details.
+**Heads-up: occasional prompts can still appear.** A genuinely unrecognised command (one the hooks don't match) falls through to the normal permission flow and prompts once — that's expected, not a bug. See the FAQ for details.
+
+**What auto-approval is — and isn't.** It is a convenience layer, not a sandbox.
+- An approved tool runs with your own user permissions. Approving a test runner, `npm run`, `make`, an interpreter, or a script inside the project approves whatever that code does.
+- Commands that reach outside the project still get the normal prompt:
+  - paths outside the project or temp folders, and redirects into your home folder;
+  - uploads, and reads of secret files such as `~/.ssh` or `~/.aws`;
+  - risky Docker flags (`--privileged`, mounting the disk);
+  - `git push`;
+  - any program that isn't on the list, including one started through `env`, `xargs`, or `find -exec`.
+- The deny list (`sudo`, wiping your home folder, global installs, force-push, …) matches the command's raw text. It can also block a harmless command that only mentions one of these; run that one yourself with `!`.
+- For real isolation, use the dev container the Environment phase offers.
+- `python3 hooks/tests/run_tests.py` checks these rules against the cases in `hooks/tests/bash_cases.json`.
+
+**Your own tools.** The built-in list covers common dev tools. For a tool only your projects use (Godot, `adb`, `xcodebuild`), use Claude Code's own permission rules:
+- **One project:** pick "don't ask again" when the prompt appears. The rule is saved for that project.
+- **Every project:** add a rule such as `Bash(godot:*)` to `~/.claude/settings.json`.
+- **Review or edit:** `/permissions` shows and edits your rules.
 
 ---
 
@@ -212,6 +252,12 @@ Example:
 ```
 
 Claude will begin the foundation phase, asking clarifying questions one at a time.
+
+For a small, clear project (a tool, a script, a small app), add `--lite`: a short Vision, then Architecture and Backlog drafted together and approved at one checkpoint.
+
+```
+/agile-dev:start --lite a CLI that turns a CSV file into a Markdown table
+```
 
 ### Improving an existing project
 
@@ -242,6 +288,16 @@ Example:
 ```
 
 Goes through Refinement → Decomposition + Plan → Development → Verification → Integration for that single change only. (When the project already has a pipeline, the change becomes the next iteration in the main history instead.)
+
+### A quick tweak
+
+For a small change that doesn't need a spec (a value, a text, a layout nudge, a one-line bug fix):
+
+```
+/agile-dev:tweak make the boss twice as tough
+```
+
+Claude makes the smallest change, runs the affected tests, and commits it. It adds a `[Tweak]` line to `CHANGELOG.md` (which the next release picks up) and a row in `state.md`'s Tweaks table. If the change turns out bigger (a new capability, a data-format change, more than a few files), it stops and offers `/agile-dev:change` instead. It doesn't run while an iteration is being built.
 
 ### Running iterations
 
@@ -333,6 +389,32 @@ The Environment phase generates a production build recipe (`Dockerfile` or `buil
 
 ---
 
+## Evidence: evaluations and measured results
+
+**Repeatable evaluations.** `evals/` holds three end-to-end cases for `claude plugin eval`:
+- a new project through `/agile-dev:start --lite`;
+- a feature in an existing codebase through `/agile-dev:change`;
+- a bug fix through `/agile-dev:tweak`.
+
+Each case sets up its own folder and turns on `unattended: true`, so the pipeline takes the recommended answer to every question and records it. Graders check that the stages ran, the files were produced, the tests pass, and nothing was built beyond the request. Each case runs a full pipeline command, so give the run a budget:
+
+```
+claude plugin eval . --allow-tools Bash Write Edit --runs 1 --max-cost-usd 20
+```
+
+**Measured on real projects** (10 projects, 79 iterations, built with this pipeline):
+- **Rework from iterating is small.** A typical iteration changed about 1% of the code written in earlier iterations (median 1.1%; 9 in 10 iterations under 5%), and that share did not grow as projects got bigger. 92% of all changed lines were new code. The few large rewrites came from scope changes after the MVP, not from splitting the work into iterations.
+- **Writing the spec is fast; the wait is for your answers.** A spec draft took the agent about 3 minutes and the spec critic about 2. Most of Refinement's elapsed time was questions waiting for an answer, which is why the questions now come in one prepared batch.
+- **Permission hooks:** replaying 3,907 real commands from three projects, the share approved without a prompt went from 26% to 77% under the stricter rules.
+
+**Measure your own project:**
+
+```
+python3 <plugin folder>/scripts/pipeline_metrics.py --project .
+```
+
+It reports, per iteration, how much earlier code was changed, the test-to-source ratio, agent time and waiting time per phase from your Claude Code session logs, how many questions were asked and how long answers took, and subagent tokens. Everything stays on your machine.
+
 ## FAQ
 
 **What is `policy.md` and how do I change it?**
@@ -377,7 +459,7 @@ Yes — set `test_coverage: none` in `.project-artifacts/policy.md`. The pipelin
 A fourth quality gate in `definitions.md`, alongside Ready/Testability/Done. Whenever a subagent drafts Vision, Architecture, Backlog, or Refinement content, it must also list every capability in the draft you didn't actually ask for — shown separately and first at the checkpoint, each needing an explicit confirm or strike from you. It exists because the other gates catch a requirement that's incomplete or ambiguous, not one that's complete, unambiguous, and simply never requested — a spec can pass Ready and Testability perfectly while still containing fabricated scope.
 
 **Why am I still prompted for some commands?**
-The plugin's hooks (`permission-gate.sh`, and on Claude Code v2.1.287+ the `register.js` mod too) auto-approve recognised dev tools — build/test/lint/format runners, local git, in-project writes — with no prompt. A command they don't recognise falls through to the normal permission flow and prompts once; that's expected, not a bug. If a routine command for your stack keeps prompting, the fix is adding it to the plugin's `hooks/guards.json` allow list (a plugin change, via a PR or your own fork), not a per-project settings change. Separately, under auto mode a background classifier reviews some actions independently of the hooks — if it's unsure about something the hooks already allowed, you may still see a prompt or a brief pause there; that's Claude Code's own auto-mode behaviour, not something this plugin controls.
+The plugin's hooks (`permission-gate.sh`, and on Claude Code v2.1.287+ the `register.js` mod too) auto-approve recognised dev tools — build/test/lint/format runners, local git, in-project writes — with no prompt. A command they don't recognise, or one that reaches outside the project (see *What auto-approval is — and isn't* above), falls through to the normal permission flow and prompts; that's expected, not a bug. For a tool only your projects use, add a Claude Code permission rule (see *Your own tools* above). For a common dev tool that every user of the plugin would want, add it to `hooks/guards.json`'s allow list (a plugin change, via a PR or your own fork). Separately, under auto mode a background classifier reviews some actions independently of the hooks — if it's unsure about something the hooks already allowed, you may still see a prompt or a brief pause there; that's Claude Code's own auto-mode behaviour, not something this plugin controls.
 
 **Do I really need to be in a git repository?**
 Yes. The pipeline relies on git for commits, history, CHANGELOG entries, and mid-iteration recovery. `/agile-dev:start` will offer to `git init` if your directory isn't a repo yet. `/agile-dev:improve` and `/agile-dev:change` will warn and ask, because a non-git existing codebase usually means you're in the wrong directory.
@@ -446,6 +528,7 @@ agile-dev-pipeline/
     start.md
     improve.md
     change.md
+    tweak.md                      ← small change, no spec cycle: tests, commit, changelog line
     iterate.md
     resume.md                     ← continues from wherever state.md says the project is
     status.md
@@ -470,15 +553,19 @@ agile-dev-pipeline/
   hooks/
     hooks.json                    ← registers the PreToolUse permission + write guards, and the mod below
     permission-gate.sh            ← auto-approves safe dev tools, blocks dangerous commands, gates git commit
+    bash_policy.py                ← the Bash decision permission-gate.sh uses (paths, uploads, secrets, wrappers)
     write-guard.sh                ← blocks credential writes, auto-approves in-project writes
-    register.js                   ← mod: reinforces the Bash allow-list under auto mode's classifier (Claude Code v2.1.287+)
-    guards.json                   ← policy lists all three of the above read
+    register.js                   ← mod: same Bash policy (JavaScript port) under auto mode's classifier (Claude Code v2.1.287+)
+    guards.json                   ← policy lists the hooks and the mod read
+    tests/                        ← bash_cases.json + run_tests.py: both policy copies checked on the same cases
   scripts/                        ← stdlib-only Python for mechanical steps (no tokens spent)
     bundle_select.py              ← iteration bundler
     backlog_integrity_check.py    ← broken epic-ID references + dependency cycles
     checkpoint_footer.py          ← progress footer line (incl. Skeleton / MVP milestones)
     feedback_check.py             ← decides whether an iteration is a hands-on feedback point
     log_tokens.py                 ← token-usage log rows
+    pipeline_metrics.py           ← per-project report: rework per iteration, phase times, question waits, tokens
+  evals/                          ← end-to-end cases for `claude plugin eval` (start --lite, change, tweak)
 ```
 
 The commands reference phase definitions via `${CLAUDE_PLUGIN_ROOT}/pipeline/<phase>.md`. The hooks are wired through `hooks/hooks.json` (auto-discovered when the plugin is enabled); the same file's `modules` key loads `register.js`.

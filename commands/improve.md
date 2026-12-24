@@ -75,6 +75,7 @@ Configure the policy knobs for this project: autonomy, detail, test_coverage, pa
    iteration_size: <chosen>
    requirement_rigor: <chosen>
    feedback_every: 5
+   unattended: false
 
    ## Notes
    <empty>

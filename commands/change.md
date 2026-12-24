@@ -4,6 +4,8 @@ description: Run a single bounded change (feature, refactor, bug fix) through th
 
 Single-change runner. Detects whether the project has an existing pipeline and routes accordingly: pipeline projects get a new iteration in the main history; standalone projects get a lightweight change track.
 
+For something smaller (a value, a text, a layout nudge, a one-line fix), `/agile-dev:tweak` makes the change without the spec cycle. If the description is clearly that small, say so in one line and offer it before starting Step 1.
+
 ---
 
 ## Step 1 — Understand the change

@@ -45,6 +45,10 @@ Run `python3 ${CLAUDE_PLUGIN_ROOT}/scripts/checkpoint_footer.py --state .project
 
 If `state.md` has rows in the `Completed iterations` table, render that table. If not, report "No iterations completed yet."
 
+**Tweaks**
+
+If `state.md` has rows in the `Tweaks` table (quick changes made with `/agile-dev:tweak`), render the ones since the last release. If not, omit this section.
+
 **Releases**
 
 If `state.md` has rows in the `Releases` table, render that table. If not, report "No releases yet."

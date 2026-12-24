@@ -27,7 +27,7 @@ Read `.project-artifacts/state.md`.
 
 ## Step 2 — Determine release scope
 
-Read `state.md`'s Completed iterations table to list iterations closed since the last release.
+Read `state.md`'s Completed iterations table to list iterations closed since the last release, and its `Tweaks` table (if present) for quick changes made since then via `/agile-dev:tweak`.
 
 - The "last release" is the most recent line in the `Releases` table in `state.md` (see State file fields below). If no `Releases` table exists yet, this is the **first release** — every closed iteration counts.
 - If `current_phase: Retrospective`, also include the in-flight iteration (it is being closed under this release).
@@ -54,7 +54,7 @@ Validate the chosen version: must be greater than the previous version (semver c
 
 ## Step 4 — Assemble release notes
 
-Read the CHANGELOG.md entries that correspond to the iterations in scope (Step 2). Group them into Keep-a-Changelog buckets:
+Read the CHANGELOG.md entries that correspond to the iterations in scope (Step 2), plus every `## [Tweak]` entry since the last release. Group them into Keep-a-Changelog buckets:
 
 - **Added** — new features
 - **Changed** — changes to existing behaviour
@@ -97,7 +97,7 @@ Write the release notes to `.project-artifacts/releases/v<version>.md`:
 
 ## Step 5 — Update CHANGELOG.md
 
-Insert a `## [<version>] — <YYYY-MM-DD>` heading **above** the iteration entries that are part of this release. Leave the per-iteration entries in place beneath it — they document the iteration-level history; the version heading groups them.
+Insert a `## [<version>] — <YYYY-MM-DD>` heading **above** the iteration and tweak entries that are part of this release. Leave the per-iteration entries in place beneath it — they document the iteration-level history; the version heading groups them.
 
 Result looks like:
 

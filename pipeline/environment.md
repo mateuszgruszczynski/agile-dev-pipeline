@@ -167,15 +167,22 @@ Notes:
 
 ---
 
-## Step 4.5 — Permissions are handled by the plugin (no project allowlist needed)
+## Step 4.5 — Permissions: the plugin covers common tools; offer rules for the project's own
 
-The plugin ships PreToolUse hooks (`hooks/permission-gate.sh`, `hooks/write-guard.sh`) that run in every session where agile-dev is enabled. They auto-approve recognised dev tools (build / test / lint / format runners, local git, in-project writes) with no prompt, block dangerous commands (`sudo`, `rm -rf /`, global installs, `git push --force`), and require manual handling for credential/secret files. So **do not generate a project `.claude/settings.json` allowlist** — it would duplicate the hook and add maintenance.
+The plugin ships PreToolUse hooks (`hooks/permission-gate.sh`, `hooks/write-guard.sh`) that run in every session where agile-dev is enabled. They auto-approve recognised dev tools (build / test / lint / format runners, local git, scripts inside the project, in-project writes) with no prompt, block dangerous commands (`sudo`, `rm -rf /`, global installs, `git push --force`), and require manual handling for credential/secret files. So **do not generate an allowlist for common tools** — it would duplicate the hooks and add maintenance.
 
 Just make sure `.gitignore` ignores build output:
 - Add `dist/` to `.gitignore` if not already present.
 
-**Two edge cases worth a one-line note to the user:**
-- If a project uses an unusual dev tool the hook doesn't recognise, Claude will get a single normal permission prompt the first time — harmless. A permanent fix is adding the tool to the plugin's `hooks/guards.json` allow list.
+**The project's own tools — one question.** List the programs the build recipe, the test commands and the Integration Strategy will run, and compare them with `bash_allow_tools` in `${CLAUDE_PLUGIN_ROOT}/hooks/guards.json`. For each one that isn't there (a game engine such as Godot, `adb`, `xcodebuild`, a vendor CLI), Claude would hit a permission prompt every time it runs it. Ask once, all tools together:
+
+> "These tools aren't auto-approved yet: `godot`, `adb`. Add Claude Code allow rules for them in this project? (Yes / No)"
+
+- **Yes** → add one rule per tool to `permissions.allow` in `.claude/settings.local.json`, written the way the command will be typed: `Bash(godot:*)` for a name on the `PATH`, `Bash(/Applications/Godot.app/Contents/MacOS/Godot:*)` for a full path. Merge with any rules already in the file, keep it valid JSON, and make sure `.gitignore` lists `.claude/settings.local.json` (it is personal, not shared).
+- **No**, nothing missing, `ai-driven`, or `unattended: true` → add nothing. Never add permission rules without the user's yes. Under `ai-driven`, mention in the Environment notification which tools will still prompt.
+- Tell the user that a tool they use in every project belongs in `~/.claude/settings.json` instead (same rule format), and that `/permissions` edits rules later.
+
+**One edge case worth a one-line note to the user:**
 - For a **team** that clones this repo and works in it *without* the agile-dev plugin installed, the hook won't run for them. If that applies, generate a project `.claude/settings.json` with the stack's tool allowlist so collaborators aren't prompted. Default to **not** generating it for solo projects.
 
 ---

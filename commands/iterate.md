@@ -94,6 +94,13 @@ The script's JSON result gives you everything step 5 below needs: `bundle` (id/n
   - `user-driven` → every ⛳ checkpoint (mandatory and conditional) pauses for explicit APPROVE. Auto-skip / auto-continue rules are disabled.
   - `semi-automatic` → phase-specific rules apply as written. Mandatory checkpoints pause; conditional ones auto-skip / auto-continue per their phase rule.
   - `ai-driven` → all checkpoints auto-continue. User can interrupt only by closing the session.
+- **Unattended runs** — `unattended: true` in `policy.md`, for evaluation and CI runs only (it is not in the setup menu). Nobody is there to answer, so:
+  - every question takes its recommended option, and every checkpoint is approved, as if the user had chosen Refinement option A;
+  - each one is recorded where it would have been asked, marked `(unattended)` — `i1-questions.md`, the phase output, the `Feedback` table;
+  - feedback points and **Waiting for you** checks are recorded as skipped, not done;
+  - it never adds permission rules, never asks for real credentials (it uses mocks), and never runs `/agile-dev:release`.
+
+  Under `unattended: false` (the default, and what a missing key means), none of this applies.
 - **test_coverage override** — applied to the phase sequence:
   - `risk-based` / `thorough` / `minimal` → run all phases. Test Plan (inside Planning) and Verification scope adjusts internally.
   - `none` → **skip Test Plan and Verification entirely**. The phase sequence becomes Refinement → Decomposition → Development → Integration. When advancing past Decomposition, set `current_phase: Development`. Do not write the Test Scenarios section of `i2-plan.md` or the Verification section of `i3-outcome.md`.

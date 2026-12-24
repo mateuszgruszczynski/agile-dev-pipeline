@@ -1,9 +1,9 @@
 {
-  "_comment": "Policy config for the agile-dev PreToolUse hooks. permission-gate.sh reads bash_deny + bash_allow_tools; write-guard.sh reads write_block + write_warn.",
+  "_comment": "Policy config for the agile-dev PreToolUse hooks. bash_policy.py (via permission-gate.sh) and register.js read the bash_* keys; write-guard.sh reads write_block + write_warn. Auto-approval is a convenience layer, not a sandbox — see README. hooks/tests/ checks the rules.",
 
   "bash_deny": [
     "(^|[;&|]\\s*)sudo\\b",
-    "\\brm\\s+(-[a-zA-Z]*\\s+)*(-[a-zA-Z]*r[a-zA-Z]*f|-[a-zA-Z]*f[a-zA-Z]*r)\\b.*\\s+(/|/\\*|~|\\$HOME|\\$\\{HOME\\})(\\s|/|$)",
+    "\\brm\\s+(-[a-zA-Z]*\\s+)*(-[a-zA-Z]*r[a-zA-Z]*f|-[a-zA-Z]*f[a-zA-Z]*r)\\b.*\\s+(/|/\\*|~|\\$HOME|\\$\\{HOME\\})(\\s|/|$|['\"`;)&|])",
     "\\bnpm\\s+(install|i)\\b[^|;&]*\\s-g\\b",
     "\\byarn\\s+global\\s+add\\b",
     "\\bpnpm\\s+add\\b[^|;&]*\\s-g\\b",
@@ -24,6 +24,7 @@
   "bash_allow_tools": [
     "ls", "cat", "head", "tail", "echo", "printf", "pwd", "which", "type",
     "env", "wc", "sort", "uniq", "grep", "rg", "egrep", "fgrep", "find", "fd",
+    "true", "false", ":", "[",
     "diff", "awk", "sed", "cut", "tr", "basename", "dirname", "realpath",
     "file", "stat", "du", "df", "tree", "date", "tee", "xargs", "test",
     "mkdir", "cp", "mv", "rm", "touch", "chmod", "ln", "ls", "rmdir",
@@ -43,6 +44,45 @@
     "docker", "docker-compose",
     "hadolint", "shellcheck", "shfmt", "yamllint", "markdownlint",
     "git"
+  ],
+
+  "_comment_bash_rules": "An allowed tool is still sent to a prompt when it reaches outside the project: bash_path_tools' paths, redirect targets, curl/wget uploads and outputs, docker host mounts, git -C and pushes are checked in bash_policy.py. bash_temp_roots count as inside. bash_wrappers start another program, which must itself be allowed. Any word matching bash_secret_paths, or an assignment to a bash_env_never variable, sends the command to a prompt.",
+
+  "bash_wrappers": {
+    "env": { "value_options": ["-u", "--unset"], "refuse_options": ["-S", "--split-string", "-C", "--chdir"] },
+    "xargs": { "value_options": ["-I", "-i", "-n", "-P", "-L", "-l", "-s", "-d", "-E", "-e", "-a", "--max-args", "--max-procs", "--max-lines", "--delimiter", "--arg-file", "--replace", "--eof"] }
+  },
+
+  "bash_path_tools": {
+    "rm": "all", "rmdir": "all", "mv": "all", "touch": "all", "mkdir": "all", "tee": "all",
+    "cp": "last", "ln": "last",
+    "chmod": "skip_first"
+  },
+
+  "bash_temp_roots": ["/tmp", "/private/tmp", "/var/folders", "/private/var/folders"],
+
+  "_comment_bash_script_roots": "Scripts are auto-approved inside the project and under these prefixes: Claude Code's own temp folders, where it writes scratch scripts. Other /tmp scripts still prompt.",
+  "bash_script_roots": ["/tmp/claude-", "/private/tmp/claude-"],
+
+  "bash_secret_paths": [
+    "(^|/)\\.ssh(/|$)",
+    "(^|/)\\.aws(/|$)",
+    "(^|/)\\.gnupg(/|$)",
+    "(^|/)\\.kube(/|$)",
+    "(^|/)\\.config/gcloud(/|$)",
+    "(^|/)\\.docker/config\\.json$",
+    "(^|/)\\.netrc$",
+    "(^|/)\\.git-credentials$",
+    "(^|/)\\.npmrc$",
+    "(^|/)\\.pypirc$",
+    "(^|/)Library/Keychains(/|$)",
+    "(^|/)id_(rsa|dsa|ecdsa|ed25519)(\\.pub)?$"
+  ],
+
+  "bash_env_never": [
+    "PATH", "LD_PRELOAD", "LD_LIBRARY_PATH", "DYLD_INSERT_LIBRARIES", "DYLD_LIBRARY_PATH",
+    "BASH_ENV", "ENV", "NODE_OPTIONS", "PYTHONSTARTUP", "PERL5OPT",
+    "GIT_SSH", "GIT_SSH_COMMAND", "GIT_EXEC_PATH", "GIT_CONFIG_GLOBAL"
   ],
 
   "write_block": [

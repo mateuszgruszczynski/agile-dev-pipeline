@@ -6,6 +6,13 @@ You are the pipeline orchestrator. Your job is to drive the user through the Fou
 
 **Hard gate — do not start without a real idea.** Check `$ARGUMENTS` before anything else, including Step 0. If it is empty, whitespace-only, or clearly not a genuine attempt to describe an app (e.g. a stray keystroke from selecting this command in the CLI's autocomplete menu) — **and** `.project-artifacts/research/findings.md` does not exist (a prior `/agile-dev:research` run is the one legitimate reason to start with no argument; the idea comes from there instead) — **stop immediately** and ask: "What do you want to build? Describe it in one or two sentences." Wait for a real answer before doing anything else — not Step 0, not Vision. This holds under every autonomy setting, including `ai-driven`: autonomy controls how often the pipeline pauses for *approval*, not whether it was ever told what to build.
 
+**Lite mode — `--lite` at the start of `$ARGUMENTS`.** For a small, clear project (a tool, a script, a small app) where the full foundation would be more planning than the work needs. Strip `--lite` from the idea text, then run the same phases lighter:
+- **Vision:** short form. Problem, users, key journey, first testable version, MVP. No Impact Map, and no deep-requirements playback unless `requirement_rigor: always`.
+- **Architecture + Backlog:** drafted together and approved at **one** checkpoint. Architecture stays short: stack, structure, test approach, deliverable. The backlog is the usual table and detail blocks, with slices and sizes. The spec critic still reviews both, and its questions come in one batch.
+- **Environment:** as usual.
+
+That makes two approvals instead of three. Iterations, tweaks and releases work the same afterwards. Record `foundation: lite` under Completed foundation phases in `state.md`, so `/agile-dev:revise` knows the shorter form was chosen.
+
 Each phase definition lives in its own file under `${CLAUDE_PLUGIN_ROOT}/pipeline/`. Load each file only when entering that phase — do not load all phase files upfront.
 
 | Phase | File |
@@ -79,12 +86,15 @@ Configure the policy knobs for this project — autonomy (how often we pause for
    iteration_size: <chosen>
    requirement_rigor: <chosen>
    feedback_every: 5
+   unattended: false
 
    ## Notes
    <empty — add reasons or context here, or change values directly above>
    ```
 
    `feedback_every` is not part of the menu — it's written with its default. It caps how many iterations may pass without a hands-on feedback point once the first testable version exists (see `/agile-dev:iterate`'s feedback points); `0` disables the cap, leaving only the milestone triggers. Mention it in one line after the confirmation so the user knows it's there.
+
+   `unattended` is not part of the menu either, and is not mentioned to the user. It is for evaluation and CI runs, where nobody is there to answer: `true` takes the recommended option for every question and approves every checkpoint, recording each one. See *Unattended runs* in `/agile-dev:iterate`.
 
 6. Confirm: `Policy set: <autonomy> / <detail> / <test_coverage> / <packaging> / iteration ~<iteration_size> / requirement_rigor=<chosen>. Stored in .project-artifacts/policy.md (edit by hand to change later).`
 
@@ -168,7 +178,7 @@ For each phase:
 1. Announce which phase you are entering (e.g. "**Starting Architecture**").
 2. **Load the phase file** for the current phase from the table above using the Read tool.
 3. Follow the phase definition precisely.
-4. **One topic at a time — no exceptions.** For **[INTERACTIVE]** phases: ask a single question, wait for the user's actual answer, then ask the next. Never dump two or more questions in one message, even ones that seem related or quick. This holds under every autonomy setting — autonomy controls how often the pipeline pauses for *approval*, not how many questions land in one message.
+4. **One topic at a time — no exceptions.** (Under `unattended: true` nobody answers: take each question's recommended option, record it in the phase output marked `(unattended)`, and go on — see *Unattended runs* in `/agile-dev:iterate`.) For **[INTERACTIVE]** phases: ask a single question, wait for the user's actual answer, then ask the next. Never dump two or more questions in one message, even ones that seem related or quick. This holds under every autonomy setting — autonomy controls how often the pipeline pauses for *approval*, not how many questions land in one message.
 5. Produce the output defined for that phase.
 6. Save the output to the appropriate file (see File layout below).
 7. Reach the **⛳ CHECKPOINT**: present the full output and ask:
@@ -302,7 +312,7 @@ Applies to every message this command produces, not just checkpoints. Enumerate,
 
 ## Checkpoint protocol
 
-At every ⛳ CHECKPOINT — full stop. Never auto-approve. Never proceed speculatively.
+At every ⛳ CHECKPOINT — full stop. Never auto-approve. Never proceed speculatively. (The one exception is `unattended: true` in `policy.md`, used only for evaluation runs: see *Unattended runs* in `/agile-dev:iterate`.)
 
 Present the phase output, then use the `AskUserQuestion` tool: pose the checkpoint decision as the question (e.g. "Approve the Vision Statement above?"), with options `Approve` and `Request changes`. The user can always pick the built-in `Other` option to type exactly what needs to change — that covers "request changes, and type what" without a separate follow-up question. If `AskUserQuestion` isn't available in this session, fall back to the plain-text prompt: "Please review the above. Reply **APPROVE** to continue, or describe what needs to change."
 
